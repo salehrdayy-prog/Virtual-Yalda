@@ -1,7 +1,8 @@
 const translations = {
   fa: {
-    brand:"شب یلدای مجازی",navFeatures:"امکانات",navGatherings:"دورهمی‌ها",navAbout:"درباره ما",login:"ورود",
-    eyebrow:"بلندترین شب، نزدیک‌ترین دل‌ها",heroTitle:'یلدا؛ حتی اگر<br><span>فرسنگ‌ها دور باشیم</span>',heroDescription:"از هر گوشه دنیا به یک جشن ایرانی بپیوند؛ گپ بزن، بازی کن و خاطره بساز.",
+    brand:"شب یلدای مجازی",navHome:"خانه",navChallenges:"چالش‌ها",navAbout:"درباره ما",navGuide:"راهنما",login:"ورود",
+    presenceLabel:"همراه امشب",rolesKicker:"مسیر ورود به جشن",rolesTitle:"دوست داری چطور یلدا را جشن بگیری؟",rolesDescription:"نقشی را انتخاب کن که با علاقه و توانایی تو هماهنگ است.",guestTitle:"ورود به عنوان مهمان",guestText:"در چالش‌هایی که بلاگرها برگزار می‌کنند شرکت کن و از جشن لذت ببر.",guestButton:"ورود به عنوان مهمان",bloggerTitle:"ورود به عنوان بلاگر معروف",bloggerText:"اگر از اجرا، صحبت جلوی دوربین و تعامل با کاربران لذت می‌بری، چالش خودت را بساز.",bloggerButton:"ورود به عنوان بلاگر",advertiserTitle:"ورود به عنوان تبلیغ‌کننده",advertiserText:"اطلاعات تبلیغت را برای مدیریت بفرست تا پس از بررسی، در سایت منتشر شود.",advertiserButton:"ارسال درخواست تبلیغ",rolesFootnote:"بلاگرها با انتخاب خودشان ثبت‌نام می‌کنند؛ مدیریت بر محتوای منتشرشده و رعایت قوانین نظارت دارد.",
+    eyebrow:"بلندترین شب، نزدیک‌ترین دل‌ها",heroTitle:'بلندترین شب سال،<br><span>کنار هم کوتاه‌تر می‌شود</span>',heroDescription:"به بزرگ‌ترین دورهمی مجازی شب یلدا خوش آمدید.",
     enterAsGuest:"ورود به جشن به‌عنوان مهمان",discover:"آشنایی با امکانات",guestNote:"برای گشت‌وگذار در بخش‌های عمومی، ثبت‌نام لازم نیست.",
     artCaptionTop:"یک شب به‌یادماندنی",artCaptionBottom:"با هم، از هر جا",statWorld:"از هر جای دنیا",statGames:"بازی و سرگرمی",statGather:"دورهمی آنلاین",statCulture:"حال‌وهوای یلدایی",
     featuresKicker:"برای یک شب متفاوت",featuresTitle:"در جشن یلدای ما چه خبر است؟",featuresDescription:"یک فضای دوستانه برای دیدار، خنده و زنده نگه‌داشتن رسم‌های قشنگ ایرانی.",
@@ -12,13 +13,16 @@ const translations = {
     footerText:"ساخته‌شده برای نزدیک‌تر شدن دل‌ها، در هر جای دنیا."
   },
   en: {
-    brand:"Virtual Yalda",navFeatures:"Features",navGatherings:"Gatherings",navAbout:"About",login:"Log in",eyebrow:"The longest night, the closest hearts",heroTitle:'Yalda, even when<br><span>miles apart</span>',heroDescription:"Join an Iranian celebration from anywhere in the world. Chat, play, and make memories.",enterAsGuest:"Join as a guest",discover:"Explore features",guestNote:"No account is needed to enter as a guest.",artCaptionTop:"A night to remember",artCaptionBottom:"Together, from anywhere",statWorld:"From anywhere",statGames:"Games & fun",statGather:"Online gatherings",statCulture:"Yalda traditions",featuresKicker:"Make this night different",featuresTitle:"What awaits you at Yalda?",featuresDescription:"A welcoming place to meet, laugh, and keep beautiful Iranian traditions alive.",featureChatTitle:"Chat together",featureChatText:"Talk with others in public spaces or smaller gatherings.",featureGameTitle:"Yalda games",featureGameText:"Riddles, memory games, and fun group activities.",featureCultureTitle:"Poetry & culture",featureCultureText:"Enjoy poetry, stories, and Yalda traditions.",featureGiftTitle:"Digital keepsakes",featureGiftText:"Create digital greeting cards and keepsakes for friends.",gatherKicker:"Together, without the crowd",gatherTitle:"A place for every group",gatherDescription:"Visit the main hall, join an available gathering, or create a private room with friends.",gatherPoint1:"One main hall for everyone",gatherPoint2:"Quick entry to an available gathering",gatherPoint3:"Private rooms with invitations",previewLabel:"Gatherings preview",liveLabel:"Main hall",mainHall:"The Yalda celebration",mainHallSub:"Main program and public chat",roomOne:"Friendly gathering",roomOneSub:"Quick join",roomTwo:"Private room",roomTwoSub:"Invite code",ctaKicker:"The celebration starts here",ctaTitle:"Ready to make a Yalda memory?",ctaDescription:"The first version of the celebration is being prepared.",ctaButton:"Join the celebration",footerText:"Made to bring hearts closer, wherever you are."
+    brand:"Virtual Yalda",navHome:"Home",navChallenges:"Challenges",navAbout:"About",navGuide:"Guide",login:"Log in",
+    presenceLabel:"here tonight",rolesKicker:"Choose your way in",rolesTitle:"How would you like to celebrate Yalda?",rolesDescription:"Choose the role that suits your interests and confidence.",guestTitle:"Join as a guest",guestText:"Take part in challenges created by bloggers and enjoy the celebration.",guestButton:"Join as a guest",bloggerTitle:"Join as a blogger",bloggerText:"If you enjoy presenting, speaking on camera, and interacting with people, create your own challenges.",bloggerButton:"Join as a blogger",advertiserTitle:"Advertiser",advertiserText:"Send your ad details to the site team for review and publication.",advertiserButton:"Send an ad request",rolesFootnote:"Anyone can choose the blogger path. The team moderates published content and enforces the rules.",eyebrow:"The longest night, the closest hearts",heroTitle:'The longest night of the year,<br><span>feels shorter together</span>',heroDescription:"Welcome to the biggest virtual Yalda gathering.",enterAsGuest:"Join as a guest",discover:"Explore features",guestNote:"No account is needed to enter as a guest.",artCaptionTop:"A night to remember",artCaptionBottom:"Together, from anywhere",statWorld:"From anywhere",statGames:"Games & fun",statGather:"Online gatherings",statCulture:"Yalda traditions",featuresKicker:"Make this night different",featuresTitle:"What awaits you at Yalda?",featuresDescription:"A welcoming place to meet, laugh, and keep beautiful Iranian traditions alive.",featureChatTitle:"Chat together",featureChatText:"Talk with others in public spaces or smaller gatherings.",featureGameTitle:"Yalda games",featureGameText:"Riddles, memory games, and fun group activities.",featureCultureTitle:"Poetry & culture",featureCultureText:"Enjoy poetry, stories, and Yalda traditions.",featureGiftTitle:"Digital keepsakes",featureGiftText:"Create digital greeting cards and keepsakes for friends.",gatherKicker:"Together, without the crowd",gatherTitle:"A place for every group",gatherDescription:"Visit the main hall, join an available gathering, or create a private room with friends.",gatherPoint1:"One main hall for everyone",gatherPoint2:"Quick entry to an available gathering",gatherPoint3:"Private rooms with invitations",previewLabel:"Gatherings preview",liveLabel:"Main hall",mainHall:"The Yalda celebration",mainHallSub:"Main program and public chat",roomOne:"Friendly gathering",roomOneSub:"Quick join",roomTwo:"Private room",roomTwoSub:"Invite code",ctaKicker:"The celebration starts here",ctaTitle:"Ready to make a Yalda memory?",ctaDescription:"The first version of the celebration is being prepared.",ctaButton:"Join the celebration",footerText:"Made to bring hearts closer, wherever you are."
   }
 };
 
 let currentLanguage = "fa";
-let authMode = "login";
 let toastTimer;
+let selectedRole = "guest";
+let presenceTimer;
+const PRESENCE_KEY = "virtual_yalda_presence_id";
 const TOKEN_KEY = "virtual_yalda_token";
 const USER_KEY = "virtual_yalda_user";
 const $ = id => document.getElementById(id);
@@ -36,65 +40,148 @@ function setLanguage(language) {
   $("languageToggle").textContent = en ? "FA" : "EN";
   document.title = en ? "Virtual Yalda" : "شب یلدای مجازی | Virtual Yalda";
 }
+
 function showToast(message) {
-  const toast = $("toast"); toast.textContent = message; toast.classList.add("show");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove("show"), 3500);
+  const toast = $("toast");
+  toast.textContent = message;
+  toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), 3500);
 }
-function storedUser() { try { return JSON.parse(localStorage.getItem(USER_KEY) || "null"); } catch { return null; } }
-function saveSession(data) { localStorage.setItem(TOKEN_KEY, data.token); localStorage.setItem(USER_KEY, JSON.stringify(data.user)); updateHeader(); }
-function clearSession() { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(USER_KEY); updateHeader(); }
+
+function storedUser() {
+  try { return JSON.parse(localStorage.getItem(USER_KEY) || "null"); }
+  catch { return null; }
+}
+
+function saveSession(data) {
+  localStorage.setItem(TOKEN_KEY, data.token);
+  localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+  updateHeader();
+}
+
+function clearSession() {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+  updateHeader();
+}
+
 function updateHeader() {
-  const user = storedUser(); const loginButton = document.querySelector(".header-login");
-  if (!loginButton) return;
-  if (user) { loginButton.textContent = `${user.displayName} · خروج`; loginButton.setAttribute("aria-label", "خروج از حساب"); }
-  else { loginButton.textContent = translations[currentLanguage].login; loginButton.setAttribute("aria-label", translations[currentLanguage].login); }
+  const user = storedUser();
+  const button = document.querySelector(".header-login");
+  if (!button) return;
+  if (user) {
+    button.textContent = `${user.displayName} · خروج`;
+    button.setAttribute("aria-label", "خروج از جشن");
+  } else {
+    button.textContent = currentLanguage === "fa" ? "ورود با نام" : "Enter with name";
+    button.setAttribute("aria-label", button.textContent);
+  }
 }
-function openAuth(mode = "login") {
-  authMode = mode; $("authOverlay").hidden = false; $("authMessage").textContent = "";
-  const register = mode === "register";
-  $("authTitle").textContent = register ? (currentLanguage === "fa" ? "ساخت حساب کاربری" : "Create account") : (currentLanguage === "fa" ? "ورود به جشن" : "Log in");
-  $("authDescription").textContent = register ? (currentLanguage === "fa" ? "با ساخت حساب، نام نمایشی و امتیازهایت را نگه دار." : "Create an account to keep your profile and progress.") : (currentLanguage === "fa" ? "اطلاعات حساب خود را وارد کن." : "Enter your account details.");
-  $("displayNameLabel").hidden = !register;
-  $("displayNameInput").required = register;
-  $("passwordInput").autocomplete = register ? "new-password" : "current-password";
-  $("authSubmit").textContent = register ? (currentLanguage === "fa" ? "ثبت‌نام" : "Sign up") : (currentLanguage === "fa" ? "ورود" : "Log in");
-  $("authSwitch").innerHTML = register ? (currentLanguage === "fa" ? 'حساب داری؟ <button id="switchRegister" type="button">وارد شو</button>' : 'Already registered? <button id="switchRegister" type="button">Log in</button>') : (currentLanguage === "fa" ? 'حساب نداری؟ <button id="switchRegister" type="button">ثبت‌نام کن</button>' : 'No account? <button id="switchRegister" type="button">Sign up</button>');
-  $("switchRegister").addEventListener("click", () => openAuth(register ? "login" : "register"));
+
+function openNameEntry(role = "guest") {
+  selectedRole = role;
+  $("authTitle").textContent = role === "blogger" ? (currentLanguage === "fa" ? "ورود به عنوان بلاگر" : "Join as a blogger") : (currentLanguage === "fa" ? "ورود به عنوان مهمان" : "Join as a guest");
+  $("authSubmit").textContent = role === "blogger" ? (currentLanguage === "fa" ? "ورود به عنوان بلاگر" : "Continue as blogger") : (currentLanguage === "fa" ? "ورود به جشن" : "Join the celebration");
+  $("authOverlay").hidden = false;
+  $("authMessage").textContent = "";
+  $("displayNameInput").value = storedUser()?.displayName || "";
+  $("displayNameInput").focus();
 }
-function closeAuth() { $("authOverlay").hidden = true; $("authForm").reset(); $("authMessage").textContent = ""; }
+
+function closeNameEntry() {
+  $("authOverlay").hidden = true;
+  $("authForm").reset();
+  $("authMessage").textContent = "";
+}
+
 async function api(path, body) {
-  const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.message || (currentLanguage === "fa" ? "درخواست انجام نشد." : "Request failed."));
   return data;
 }
-async function enterGuest() {
-  const defaultName = currentLanguage === "fa" ? "مهمان یلدا" : "Yalda Guest";
-  const displayName = (window.prompt(currentLanguage === "fa" ? "نام نمایشی‌ات چیست؟" : "Choose a display name", defaultName) || defaultName).trim().slice(0, 32);
-  try { const data = await api("/api/auth/guest", { displayName }); saveSession(data); showToast(currentLanguage === "fa" ? `خوش آمدی ${data.user.displayName}!` : `Welcome, ${data.user.displayName}!`); }
-  catch (error) { showToast(error.message); }
+
+async function enterWithName(displayName) {
+  const cleanName = String(displayName || "").trim().replace(/\s+/g, " ").slice(0, 32);
+  if (cleanName.length < 2) throw new Error(currentLanguage === "fa" ? "نام باید حداقل ۲ حرف داشته باشد." : "Name must contain at least 2 characters.");
+  const data = await api("/api/auth/guest", { displayName: cleanName, role: selectedRole });
+  saveSession(data);
+  closeNameEntry();
+  showToast(currentLanguage === "fa" ? `خوش آمدی ${data.user.displayName}!` : `Welcome, ${data.user.displayName}!`);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   $("year").textContent = new Date().getFullYear();
-  $("languageToggle").addEventListener("click", () => { setLanguage(currentLanguage === "fa" ? "en" : "fa"); updateHeader(); });
-  $("guestEnter").addEventListener("click", enterGuest);
-  $("ctaGuest").addEventListener("click", enterGuest);
+  $("languageToggle").addEventListener("click", () => {
+    setLanguage(currentLanguage === "fa" ? "en" : "fa");
+    updateHeader();
+  });
+  $("guestEnter").addEventListener("click", () => openNameEntry("guest"));
+  $("bloggerEnter").addEventListener("click", () => openNameEntry("blogger"));
+  $("advertiserEnter").addEventListener("click", () => { $("advertiserOverlay").hidden = false; $("advertiserMessage").textContent = ""; });
+  $("advertiserClose").addEventListener("click", () => { $("advertiserOverlay").hidden = true; });
+  $("advertiserOverlay").addEventListener("click", event => { if (event.target === $("advertiserOverlay")) $("advertiserOverlay").hidden = true; });
+  $("advertiserForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector("button[type=submit]");
+    const values = Object.fromEntries(new FormData(form).entries());
+    $("advertiserMessage").textContent = ""; submit.disabled = true;
+    try { const result = await api("/api/advertising/requests", values); $("advertiserMessage").textContent = result.message; form.reset(); }
+    catch (error) { $("advertiserMessage").textContent = error.message; }
+    finally { submit.disabled = false; }
+  });
+  $("ctaGuest").addEventListener("click", () => openNameEntry("guest"));
   document.querySelector(".header-login").addEventListener("click", () => {
-    if (storedUser()) { clearSession(); showToast(currentLanguage === "fa" ? "از حساب خارج شدی." : "You have logged out."); }
-    else openAuth("login");
+    if (storedUser()) {
+      clearSession();
+      showToast(currentLanguage === "fa" ? "از جشن خارج شدی." : "You left the celebration.");
+    } else openNameEntry();
   });
-  $("authClose").addEventListener("click", closeAuth);
-  $("authOverlay").addEventListener("click", event => { if (event.target === $("authOverlay")) closeAuth(); });
+  $("authClose").addEventListener("click", closeNameEntry);
+  $("authOverlay").addEventListener("click", event => {
+    if (event.target === $("authOverlay")) closeNameEntry();
+  });
   $("authForm").addEventListener("submit", async event => {
-    event.preventDefault(); $("authMessage").textContent = ""; $("authSubmit").disabled = true;
-    const body = { email: $("emailInput").value.trim(), password: $("passwordInput").value };
-    if (authMode === "register") body.displayName = $("displayNameInput").value.trim();
+    event.preventDefault();
+    $("authMessage").textContent = "";
+    $("authSubmit").disabled = true;
     try {
-      const data = await api(authMode === "register" ? "/api/auth/register" : "/api/auth/login", body);
-      saveSession(data); closeAuth(); showToast(data.message);
-    } catch (error) { $("authMessage").textContent = error.message; }
-    finally { $("authSubmit").disabled = false; }
+      await enterWithName($("displayNameInput").value);
+    } catch (error) {
+      $("authMessage").textContent = error.message;
+    } finally {
+      $("authSubmit").disabled = false;
+    }
   });
-  setLanguage("fa"); updateHeader();
+  setLanguage("fa");
+  updateHeader();
+  startPresence();
 });
+
+
+function getPresenceId() {
+  let id = localStorage.getItem(PRESENCE_KEY);
+  if (!id) { id = crypto.randomUUID(); localStorage.setItem(PRESENCE_KEY, id); }
+  return id;
+}
+
+async function sendPresenceHeartbeat() {
+  try {
+    const response = await fetch("/api/presence/heartbeat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visitorId: getPresenceId() }) });
+    if (!response.ok) return;
+    const data = await response.json();
+    if (Number.isFinite(data.count)) $("presenceCount").textContent = new Intl.NumberFormat(currentLanguage === "fa" ? "fa-IR" : "en-US").format(data.count);
+  } catch { /* Presence is decorative; the page remains usable if the API is offline. */ }
+}
+
+function startPresence() {
+  sendPresenceHeartbeat();
+  presenceTimer = setInterval(sendPresenceHeartbeat, 30000);
+  window.addEventListener("pagehide", () => clearInterval(presenceTimer), { once: true });
+}

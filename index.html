@@ -21,32 +21,30 @@
       <span data-i18n="brand">شب یلدای مجازی</span>
     </a>
     <nav class="main-nav" aria-label="Main navigation">
-      <a href="#features" data-i18n="navFeatures">امکانات</a>
-      <a href="#gatherings" data-i18n="navGatherings">دورهمی‌ها</a>
+      <a href="#home" data-i18n="navHome">خانه</a>
+      <a href="#challenges" data-i18n="navChallenges">چالش‌ها</a>
       <a href="#about" data-i18n="navAbout">درباره ما</a>
+      <a href="#guide" data-i18n="navGuide">راهنما</a>
     </nav>
     <div class="header-actions">
       <button class="language-button" id="languageToggle" type="button" aria-label="Change language">EN</button>
-      <button class="button button-outline header-login" type="button" data-i18n="login">ورود</button>
+      <button class="button button-outline header-login" type="button" data-i18n="login">ورود با نام</button>
     </div>
   </header>
 
-  <main>
+  <main id="home">
     <section class="hero">
       <div class="hero-copy">
         <div class="eyebrow"><span class="eyebrow-dot"></span><span data-i18n="eyebrow">بلندترین شب، نزدیک‌ترین دل‌ها</span></div>
-        <h1 data-i18n="heroTitle">یلدا؛ حتی اگر<br><span>فرسنگ‌ها دور باشیم</span></h1>
-        <p class="hero-description" data-i18n="heroDescription">از هر گوشه دنیا به یک جشن ایرانی بپیوند؛ گپ بزن، بازی کن و خاطره بساز.</p>
-        <div class="hero-actions">
-          <button class="button button-primary" id="guestEnter" type="button"><span data-i18n="enterAsGuest">ورود به جشن به‌عنوان مهمان</span><span aria-hidden="true">←</span></button>
-          <a class="button button-quiet" href="#features"><span data-i18n="discover">آشنایی با امکانات</span><span aria-hidden="true">⌄</span></a>
-        </div>
-        <div class="hero-note"><span class="note-icon">✦</span><span data-i18n="guestNote">برای گشت‌وگذار در بخش‌های عمومی، ثبت‌نام لازم نیست.</span></div>
+        <h1 data-i18n="heroTitle">بلندترین شب سال،<br><span>کنار هم کوتاه‌تر می‌شود</span></h1>
+        <p class="hero-description" data-i18n="heroDescription">به بزرگ‌ترین دورهمی مجازی شب یلدا خوش آمدید.</p>
+        <div class="presence-pill" aria-live="polite"><span class="presence-dot"></span><strong id="presenceCount">—</strong><span data-i18n="presenceLabel">همراه امشب</span></div>
+        <div class="hero-note"><span class="note-icon">✦</span><span data-i18n="guestNote">مسیر ورودت را انتخاب کن؛ ایمیل و رمز عبور لازم نیست.</span></div>
       </div>
       <div class="hero-art" aria-label="Yalda celebration illustration">
         <div class="moon"></div>
         <div class="star star-a">✦</div><div class="star star-b">✧</div><div class="star star-c">✦</div>
-        <div class="art-caption"><span data-i18n="artCaptionTop">یک شب به‌یادماندنی</span><strong data-i18n="artCaptionBottom">با هم، از هر جا</strong></div>
+        <div class="art-caption"><span data-i18n="artCaptionTop">بلندترین شب سال</span><strong data-i18n="artCaptionBottom">کنار هم، کوتاه‌تر</strong></div>
         <div class="table-scene">
           <div class="cloth"></div>
           <div class="plate"></div>
@@ -59,18 +57,34 @@
       </div>
     </section>
 
-    <section class="stats-strip" aria-label="Platform highlights">
-      <div><strong>🌍</strong><span data-i18n="statWorld">از هر جای دنیا</span></div>
-      <div><strong>🎮</strong><span data-i18n="statGames">بازی و سرگرمی</span></div>
-      <div><strong>💬</strong><span data-i18n="statGather">دورهمی آنلاین</span></div>
-      <div><strong>🍉</strong><span data-i18n="statCulture">حال‌وهوای یلدایی</span></div>
+    <section class="roles-section" id="challenges">
+      <div class="section-heading roles-heading">
+        <span class="section-kicker" data-i18n="rolesKicker">مسیر ورود به جشن</span>
+        <h2 data-i18n="rolesTitle">دوست داری چطور یلدا را جشن بگیری؟</h2>
+        <p data-i18n="rolesDescription">نقشی را انتخاب کن که با علاقه و توانایی تو هماهنگ است.</p>
+      </div>
+      <div class="role-grid">
+        <article class="role-card role-guest">
+          <div class="role-art guest-art"><span>🍉</span><i>✦</i></div>
+          <div class="role-content"><span class="role-number">01</span><h3 data-i18n="guestTitle">ورود به عنوان مهمان</h3><p data-i18n="guestText">در چالش‌هایی که بلاگرها برگزار می‌کنند شرکت کن و از جشن لذت ببر.</p><button class="button button-primary role-button" id="guestEnter" type="button" data-i18n="guestButton">ورود به عنوان مهمان</button></div>
+        </article>
+        <article class="role-card role-blogger">
+          <div class="role-art blogger-art"><span>🎙️</span><i>✦</i></div>
+          <div class="role-content"><span class="role-number">02</span><h3 data-i18n="bloggerTitle">ورود به عنوان بلاگر معروف</h3><p data-i18n="bloggerText">اگر از اجرا، صحبت جلوی دوربین و تعامل با کاربران لذت می‌بری، چالش خودت را بساز.</p><button class="button button-primary role-button" id="bloggerEnter" type="button" data-i18n="bloggerButton">ورود به عنوان بلاگر</button></div>
+        </article>
+        <article class="role-card role-advertiser">
+          <div class="role-art advertiser-art"><span>📣</span><i>✦</i></div>
+          <div class="role-content"><span class="role-number">03</span><h3 data-i18n="advertiserTitle">ورود به عنوان تبلیغ‌کننده</h3><p data-i18n="advertiserText">اطلاعات تبلیغت را برای مدیریت بفرست تا پس از بررسی، در سایت منتشر شود.</p><button class="button button-outline role-button" id="advertiserEnter" type="button" data-i18n="advertiserButton">ارسال درخواست تبلیغ</button></div>
+        </article>
+      </div>
+      <p class="roles-footnote" data-i18n="rolesFootnote">بلاگرها با انتخاب خودشان ثبت‌نام می‌کنند؛ مدیریت بر محتوای منتشرشده و رعایت قوانین نظارت دارد.</p>
     </section>
 
-    <section class="section" id="features">
+    <section class="section" id="guide">
       <div class="section-heading">
-        <span class="section-kicker" data-i18n="featuresKicker">برای یک شب متفاوت</span>
-        <h2 data-i18n="featuresTitle">در جشن یلدای ما چه خبر است؟</h2>
-        <p data-i18n="featuresDescription">یک فضای دوستانه برای دیدار، خنده و زنده نگه‌داشتن رسم‌های قشنگ ایرانی.</p>
+        <span class="section-kicker" data-i18n="featuresKicker">راهنمای کوتاه جشن</span>
+        <h2 data-i18n="featuresTitle">در جشن چه بخش‌هایی خواهیم داشت؟</h2>
+        <p data-i18n="featuresDescription">نمایی کوتاه از بخش‌هایی که به‌تدریج به جشن اضافه می‌شوند.</p>
       </div>
       <div class="feature-grid">
         <article class="feature-card"><div class="feature-icon icon-red">💬</div><h3 data-i18n="featureChatTitle">گپ و گفت</h3><p data-i18n="featureChatText">در فضای عمومی یا دورهمی‌های کوچک با دیگران گفتگو کن.</p></article>
@@ -106,7 +120,7 @@
       <span class="section-kicker" data-i18n="ctaKicker">جشن از همین‌جا شروع می‌شود</span>
       <h2 data-i18n="ctaTitle">برای ساختن یک خاطره یلدایی آماده‌ای؟</h2>
       <p data-i18n="ctaDescription">فعلاً نسخه آغازین در حال آماده‌سازی است. به‌زودی دورهمی‌ها را با هم تجربه می‌کنیم.</p>
-      <button class="button button-primary" type="button" id="ctaGuest" data-i18n="ctaButton">ورود آزمایشی به صفحه جشن</button>
+      <button class="button button-primary" type="button" id="ctaGuest" data-i18n="ctaButton">ورود به جشن</button>
     </section>
   </main>
 
@@ -119,17 +133,31 @@
   <section class="auth-overlay" id="authOverlay" hidden aria-modal="true" role="dialog" aria-labelledby="authTitle">
     <div class="auth-panel">
       <button class="auth-close" id="authClose" type="button" aria-label="Close">×</button>
-      <span class="section-kicker" id="authKicker">شب یلدای مجازی</span>
+      <span class="section-kicker">شب یلدای مجازی</span>
       <h2 id="authTitle">ورود به جشن</h2>
-      <p class="auth-description" id="authDescription">برای ورود، اطلاعات حساب خود را وارد کن.</p>
+      <p class="auth-description" id="authDescription">نام و نام خانوادگی خودت را وارد کن؛ ایمیل و رمز عبور لازم نیست.</p>
       <form id="authForm" novalidate>
-        <label id="displayNameLabel" class="auth-field" hidden>نام نمایشی<input id="displayNameInput" name="displayName" maxlength="32" autocomplete="nickname" /></label>
-        <label class="auth-field">ایمیل<input id="emailInput" name="email" type="email" maxlength="254" autocomplete="email" required /></label>
-        <label class="auth-field">رمز عبور<input id="passwordInput" name="password" type="password" minlength="8" maxlength="72" autocomplete="current-password" required /></label>
-        <button class="button button-primary auth-submit" id="authSubmit" type="submit">ورود</button>
+        <label class="auth-field" for="displayNameInput">نام و نام خانوادگی
+          <input id="displayNameInput" name="displayName" type="text" minlength="2" maxlength="32" autocomplete="name" required placeholder="مثلاً: علی رضایی" />
+        </label>
+        <p class="auth-error" id="authMessage" role="status" aria-live="polite"></p>
+        <button class="button button-primary auth-submit" id="authSubmit" type="submit">ورود به جشن</button>
       </form>
-      <p class="auth-switch" id="authSwitch">حساب نداری؟ <button id="switchRegister" type="button">ثبت‌نام کن</button></p>
-      <p class="auth-error" id="authMessage" role="status" aria-live="polite"></p>
+      <p class="auth-switch">نامی وارد کن که با نمایش عمومی آن مشکلی نداشته باشی.</p>
+    </div>
+  </section>
+  <section class="auth-overlay" id="advertiserOverlay" hidden aria-modal="true" role="dialog" aria-labelledby="advertiserTitleDialog">
+    <div class="auth-panel">
+      <button class="auth-close" id="advertiserClose" type="button" aria-label="Close">×</button>
+      <span class="section-kicker">شب یلدای مجازی</span><h2 id="advertiserTitleDialog">درخواست تبلیغ</h2>
+      <p class="auth-description">اطلاعات اولیه را وارد کن. انتشار تبلیغ پس از بررسی و تأیید مدیریت انجام می‌شود.</p>
+      <form id="advertiserForm" novalidate>
+        <label class="auth-field">نام و نام خانوادگی<input name="contactName" required minlength="2" maxlength="80" placeholder="مثلاً: علی رضایی"></label>
+        <label class="auth-field">راه ارتباطی<input name="contact" required maxlength="120" placeholder="مثلاً آیدی پیام‌رسان یا شماره تماس"></label>
+        <label class="auth-field">توضیح تبلیغ<textarea name="details" required minlength="10" maxlength="1200" rows="4" placeholder="محصول یا خدماتت را معرفی کن..."></textarea></label>
+        <p class="auth-error" id="advertiserMessage" role="status" aria-live="polite"></p>
+        <button class="button button-primary auth-submit" type="submit">ارسال درخواست</button>
+      </form>
     </div>
   </section>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

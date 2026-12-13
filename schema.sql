@@ -1,3 +1,5 @@
+-- Virtual Yalda Phase 2.1
+-- Name-only guest entry uses signed short-lived tokens; no email/password table is needed.
 CREATE SCHEMA IF NOT EXISTS virtual_yalda;
 
 CREATE TABLE IF NOT EXISTS virtual_yalda.schema_migrations (
@@ -6,19 +8,28 @@ CREATE TABLE IF NOT EXISTS virtual_yalda.schema_migrations (
   applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS virtual_yalda.users (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  display_name VARCHAR(32) NOT NULL,
-  email VARCHAR(254) NOT NULL,
-  password_hash TEXT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT users_display_name_length CHECK (char_length(display_name) BETWEEN 2 AND 32),
-  CONSTRAINT users_email_lowercase CHECK (email = lower(email))
+INSERT INTO virtual_yalda.schema_migrations (version, description)
+VALUES ('0003-name-only-guest-entry', 'Use display-name-only guest sessions; no email or password registration.')
+ON CONFLICT (version) DO NOTHING;
+
+
+-- Lightweight presence heartbeat: one browser identity shared across tabs.
+CREATE TABLE IF NOT EXISTS virtual_yalda.presence_sessions (
+  visitor_id UUID PRIMARY KEY,
+  last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON virtual_yalda.users (email);
-CREATE INDEX IF NOT EXISTS users_created_at_idx ON virtual_yalda.users (created_at DESC);
+CREATE INDEX IF NOT EXISTS presence_sessions_last_seen_idx ON virtual_yalda.presence_sessions (last_seen);
+
+-- Advertising requests are queued for manual review; they are never published automatically.
+CREATE TABLE IF NOT EXISTS virtual_yalda.advertising_requests (
+  id BIGSERIAL PRIMARY KEY,
+  contact_name VARCHAR(80) NOT NULL,
+  contact VARCHAR(120) NOT NULL,
+  details VARCHAR(1200) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 INSERT INTO virtual_yalda.schema_migrations (version, description)
-VALUES ('0002-users-auth', 'Add user accounts for email/password authentication.')
+VALUES ('0004-entry-page-presence-ads', 'Add visitor presence heartbeat and advertising request queue.')
 ON CONFLICT (version) DO NOTHING;

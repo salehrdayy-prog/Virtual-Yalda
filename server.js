@@ -1,8 +1,8 @@
 const path = require("path");
+const crypto = require("crypto");
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
-const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { Pool } = require("pg");
 const rateLimit = require("express-rate-limit");
@@ -13,7 +13,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const JWT_SECRET = process.env.JWT_SECRET;
 const DATABASE_URL = process.env.DATABASE_URL;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || `http://localhost:${PORT}`;
-const TOKEN_TTL = "7d";
+const TOKEN_TTL = "24h";
 
 if (!JWT_SECRET || JWT_SECRET.length < 32) {
   console.error("JWT_SECRET must be set to a random value of at least 32 characters.");
@@ -35,89 +35,113 @@ const pool = new Pool({
 app.disable("x-powered-by");
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors({ origin: CLIENT_ORIGIN === "*" ? true : CLIENT_ORIGIN.split(",").map(v => v.trim()) }));
-app.use(express.json({ limit: "20kb" }));
-app.use("/api/auth", rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false }));
+app.use(express.json({ limit: "10kb" }));
+app.use("/api/auth", rateLimit({ windowMs: 15 * 60 * 1000, limit: 40, standardHeaders: "draft-7", legacyHeaders: false }));
 
-function cleanText(value, max = 32) {
-  return String(value || "").trim().replace(/[<>\u0000-\u001F]/g, "").slice(0, max);
+function cleanDisplayName(value) {
+  return String(value || "")
+    .normalize("NFKC")
+    .trim()
+    .replace(/[<>\u0000-\u001F\u007F]/g, "")
+    .replace(/\s+/g, " ")
+    .slice(0, 32);
 }
-function signToken(payload) {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: TOKEN_TTL, issuer: "virtual-yalda" });
+
+function signGuestToken(displayName, role = "guest") {
+  const guestId = crypto.randomUUID();
+  return jwt.sign(
+    { sub: guestId, role, displayName },
+    JWT_SECRET,
+    { expiresIn: TOKEN_TTL, issuer: "virtual-yalda", audience: "virtual-yalda-users" }
+  );
 }
+
 function authenticate(req, res, next) {
   const header = req.headers.authorization || "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  if (!token) return res.status(401).json({ success: false, message: "برای ادامه وارد حساب شوید." });
+  if (!token) return res.status(401).json({ success: false, message: "ابتدا با نام نمایشی وارد جشن شوید." });
   try {
-    req.user = jwt.verify(token, JWT_SECRET, { issuer: "virtual-yalda" });
+    req.user = jwt.verify(token, JWT_SECRET, {
+      issuer: "virtual-yalda",
+      audience: "virtual-yalda-users"
+    });
     next();
   } catch {
-    return res.status(401).json({ success: false, message: "نشست شما معتبر نیست؛ دوباره وارد شوید." });
+    return res.status(401).json({ success: false, message: "اعتبار ورود تمام شده است؛ دوباره با نام خود وارد شوید." });
   }
 }
 
 app.get("/api/health", async (_req, res) => {
   try {
     await pool.query("SELECT 1");
-    res.json({ success: true, app: "Virtual Yalda", status: "running", database: "connected", version: "0.2.0", timestamp: new Date().toISOString() });
+    res.json({
+      success: true,
+      app: "Virtual Yalda",
+      status: "running",
+      database: "connected",
+      authentication: "display-name-only",
+      version: "0.3.0",
+      timestamp: new Date().toISOString()
+    });
   } catch (error) {
     console.error("Health database check failed:", error.message);
     res.status(503).json({ success: false, app: "Virtual Yalda", status: "degraded", database: "disconnected" });
   }
 });
 
-app.post("/api/auth/register", async (req, res, next) => {
+app.post("/api/auth/guest", (req, res) => {
+  const displayName = cleanDisplayName(req.body && req.body.displayName);
+  const requestedRole = req.body && req.body.role === "blogger" ? "blogger" : "guest";
+  if (displayName.length < 2) {
+    return res.status(400).json({ success: false, message: "نام نمایشی باید حداقل ۲ حرف داشته باشد." });
+  }
+  const token = signGuestToken(displayName, requestedRole);
+  res.status(200).json({
+    success: true,
+    message: "به جشن شب یلدا خوش آمدی!",
+    token,
+    user: { displayName, role: requestedRole }
+  });
+});
+
+const presenceRateLimit = rateLimit({ windowMs: 60 * 1000, limit: 90, standardHeaders: "draft-7", legacyHeaders: false });
+app.post("/api/presence/heartbeat", presenceRateLimit, async (req, res) => {
+  const visitorId = String(req.body && req.body.visitorId || "");
+  if (!/^[a-f0-9-]{36}$/i.test(visitorId)) return res.status(400).json({ success: false, message: "شناسه حضور نامعتبر است." });
   try {
-    const displayName = cleanText(req.body.displayName, 32);
-    const email = String(req.body.email || "").trim().toLowerCase();
-    const password = String(req.body.password || "");
-    if (displayName.length < 2) return res.status(400).json({ success: false, message: "نام نمایشی باید حداقل ۲ حرف باشد." });
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return res.status(400).json({ success: false, message: "ایمیل معتبر وارد کنید." });
-    if (password.length < 8 || password.length > 72) return res.status(400).json({ success: false, message: "رمز عبور باید بین ۸ تا ۷۲ کاراکتر باشد." });
-    const passwordHash = await bcrypt.hash(password, 12);
-    const result = await pool.query(
-      `INSERT INTO virtual_yalda.users (display_name, email, password_hash)
-       VALUES ($1, $2, $3)
-       RETURNING id, display_name, email, created_at`,
-      [displayName, email, passwordHash]
-    );
-    const user = result.rows[0];
-    const token = signToken({ sub: user.id, role: "user", displayName: user.display_name });
-    res.status(201).json({ success: true, message: "حساب شما ساخته شد.", token, user: { id: user.id, displayName: user.display_name, email: user.email } });
+    await pool.query(`INSERT INTO virtual_yalda.presence_sessions (visitor_id, last_seen) VALUES ($1, NOW()) ON CONFLICT (visitor_id) DO UPDATE SET last_seen = NOW()`, [visitorId]);
+    const result = await pool.query(`SELECT COUNT(*)::int AS count FROM virtual_yalda.presence_sessions WHERE last_seen > NOW() - INTERVAL '90 seconds'`);
+    await pool.query(`DELETE FROM virtual_yalda.presence_sessions WHERE last_seen < NOW() - INTERVAL '1 day'`);
+    res.json({ success: true, count: result.rows[0].count });
   } catch (error) {
-    if (error.code === "23505") return res.status(409).json({ success: false, message: "این ایمیل قبلاً ثبت شده است." });
-    next(error);
+    console.error("Presence heartbeat failed:", error.message);
+    res.status(503).json({ success: false, message: "شمارنده موقتاً در دسترس نیست." });
   }
 });
 
-app.post("/api/auth/login", async (req, res, next) => {
+app.post("/api/advertising/requests", rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: "draft-7", legacyHeaders: false }), async (req, res) => {
+  const contactName = String(req.body && req.body.contactName || "").trim().slice(0, 80);
+  const contact = String(req.body && req.body.contact || "").trim().slice(0, 120);
+  const details = String(req.body && req.body.details || "").trim().slice(0, 1200);
+  if (contactName.length < 2 || contact.length < 3 || details.length < 10) return res.status(400).json({ success: false, message: "لطفاً همه فیلدها را کامل و درست وارد کن." });
   try {
-    const email = String(req.body.email || "").trim().toLowerCase();
-    const password = String(req.body.password || "");
-    if (!email || !password) return res.status(400).json({ success: false, message: "ایمیل و رمز عبور را وارد کنید." });
-    const result = await pool.query("SELECT id, display_name, email, password_hash FROM virtual_yalda.users WHERE email = $1", [email]);
-    const user = result.rows[0];
-    if (!user || !(await bcrypt.compare(password, user.password_hash))) return res.status(401).json({ success: false, message: "ایمیل یا رمز عبور اشتباه است." });
-    const token = signToken({ sub: user.id, role: "user", displayName: user.display_name });
-    res.json({ success: true, message: "با موفقیت وارد شدید.", token, user: { id: user.id, displayName: user.display_name, email: user.email } });
-  } catch (error) { next(error); }
+    await pool.query(`INSERT INTO virtual_yalda.advertising_requests (contact_name, contact, details) VALUES ($1, $2, $3)`, [contactName, contact, details]);
+    res.status(201).json({ success: true, message: "درخواست تبلیغ ثبت شد و برای بررسی مدیریت ذخیره شد." });
+  } catch (error) {
+    console.error("Advertising request failed:", error.message);
+    res.status(503).json({ success: false, message: "ثبت درخواست فعلاً ممکن نیست. کمی بعد دوباره تلاش کن." });
+  }
 });
 
-app.post("/api/auth/guest", (req, res) => {
-  const displayName = cleanText(req.body.displayName || "مهمان یلدا", 32) || "مهمان یلدا";
-  const guestId = require("crypto").randomUUID();
-  const token = signToken({ sub: guestId, role: "guest", displayName });
-  res.json({ success: true, message: "به جشن خوش آمدی.", token, user: { id: guestId, displayName, role: "guest" } });
-});
-
-app.get("/api/me", authenticate, async (req, res, next) => {
-  try {
-    if (req.user.role === "guest") return res.json({ success: true, user: { id: req.user.sub, displayName: req.user.displayName, role: "guest" } });
-    const result = await pool.query("SELECT id, display_name, email, created_at FROM virtual_yalda.users WHERE id = $1", [req.user.sub]);
-    if (!result.rows[0]) return res.status(404).json({ success: false, message: "حساب پیدا نشد." });
-    const user = result.rows[0];
-    res.json({ success: true, user: { id: user.id, displayName: user.display_name, email: user.email, role: "user", createdAt: user.created_at } });
-  } catch (error) { next(error); }
+app.get("/api/me", authenticate, (req, res) => {
+  res.json({
+    success: true,
+    user: {
+      id: req.user.sub,
+      displayName: req.user.displayName,
+      role: req.user.role || "guest"
+    }
+  });
 });
 
 const frontendPath = path.join(__dirname, "..", "frontend");
@@ -126,6 +150,7 @@ app.get("*", (req, res, next) => {
   if (req.path.startsWith("/api/")) return res.status(404).json({ success: false, message: "API route not found." });
   return res.sendFile(path.join(frontendPath, "index.html"), error => { if (error) next(error); });
 });
+
 app.use((error, _req, res, _next) => {
   console.error(error);
   res.status(500).json({ success: false, message: "خطای داخلی سرور رخ داد." });
@@ -133,7 +158,10 @@ app.use((error, _req, res, _next) => {
 
 const server = app.listen(PORT, () => console.log(`Virtual Yalda is running on port ${PORT}`));
 async function shutdown() {
-  server.close(async () => { await pool.end(); process.exit(0); });
+  server.close(async () => {
+    await pool.end();
+    process.exit(0);
+  });
 }
 process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
