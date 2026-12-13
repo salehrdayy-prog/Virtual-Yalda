@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
-  <script defer src="app.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="script.js"></script>
 </head>
 <body>
   <div class="ambient ambient-one"></div>
@@ -116,6 +116,22 @@
     <span>© <span id="year"></span> Virtual Yalda</span>
   </footer>
 
+  <section class="auth-overlay" id="authOverlay" hidden aria-modal="true" role="dialog" aria-labelledby="authTitle">
+    <div class="auth-panel">
+      <button class="auth-close" id="authClose" type="button" aria-label="Close">×</button>
+      <span class="section-kicker" id="authKicker">شب یلدای مجازی</span>
+      <h2 id="authTitle">ورود به جشن</h2>
+      <p class="auth-description" id="authDescription">برای ورود، اطلاعات حساب خود را وارد کن.</p>
+      <form id="authForm" novalidate>
+        <label id="displayNameLabel" class="auth-field" hidden>نام نمایشی<input id="displayNameInput" name="displayName" maxlength="32" autocomplete="nickname" /></label>
+        <label class="auth-field">ایمیل<input id="emailInput" name="email" type="email" maxlength="254" autocomplete="email" required /></label>
+        <label class="auth-field">رمز عبور<input id="passwordInput" name="password" type="password" minlength="8" maxlength="72" autocomplete="current-password" required /></label>
+        <button class="button button-primary auth-submit" id="authSubmit" type="submit">ورود</button>
+      </form>
+      <p class="auth-switch" id="authSwitch">حساب نداری؟ <button id="switchRegister" type="button">ثبت‌نام کن</button></p>
+      <p class="auth-error" id="authMessage" role="status" aria-live="polite"></p>
+    </div>
+  </section>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
