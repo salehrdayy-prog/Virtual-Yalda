@@ -1,8 +1,8 @@
 {
   "name": "virtual-yalda",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
-  "description": "Virtual Yalda - bilingual Yalda entry page with guest/blogger name-only entry, live presence and ad requests",
+  "description": "Virtual Yalda - compact bilingual landing page with animated role buttons, name-only entry and live presence",
   "main": "backend/server.js",
   "scripts": {
     "start": "node backend/server.js",

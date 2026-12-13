@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#170d1b">
   <meta name="description" content="شب یلدای مجازی؛ دورهمی، بازی و شادی در هر جای دنیا.">
   <title>شب یلدای مجازی | Virtual Yalda</title>
@@ -16,119 +16,48 @@
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
   <header class="site-header">
-    <a class="brand" href="#" aria-label="Virtual Yalda home">
+    <a class="brand" href="#home" aria-label="Virtual Yalda home">
       <span class="brand-mark">❋</span>
       <span data-i18n="brand">شب یلدای مجازی</span>
     </a>
-    <nav class="main-nav" aria-label="Main navigation">
-      <a href="#home" data-i18n="navHome">خانه</a>
-      <a href="#challenges" data-i18n="navChallenges">چالش‌ها</a>
-      <a href="#about" data-i18n="navAbout">درباره ما</a>
-      <a href="#guide" data-i18n="navGuide">راهنما</a>
-    </nav>
-    <div class="header-actions">
-      <button class="language-button" id="languageToggle" type="button" aria-label="Change language">EN</button>
-      <button class="button button-outline header-login" type="button" data-i18n="login">ورود با نام</button>
-    </div>
+    <button class="language-button" id="languageToggle" type="button" aria-label="Change language">EN</button>
   </header>
 
-  <main id="home">
-    <section class="hero">
+  <main id="home" class="landing-main">
+    <section class="hero landing-hero">
       <div class="hero-copy">
         <div class="eyebrow"><span class="eyebrow-dot"></span><span data-i18n="eyebrow">بلندترین شب، نزدیک‌ترین دل‌ها</span></div>
         <h1 data-i18n="heroTitle">بلندترین شب سال،<br><span>کنار هم کوتاه‌تر می‌شود</span></h1>
         <p class="hero-description" data-i18n="heroDescription">به بزرگ‌ترین دورهمی مجازی شب یلدا خوش آمدید.</p>
         <div class="presence-pill" aria-live="polite"><span class="presence-dot"></span><strong id="presenceCount">—</strong><span data-i18n="presenceLabel">همراه امشب</span></div>
-        <div class="hero-note"><span class="note-icon">✦</span><span data-i18n="guestNote">مسیر ورودت را انتخاب کن؛ ایمیل و رمز عبور لازم نیست.</span></div>
       </div>
       <div class="hero-art" aria-label="Yalda celebration illustration">
         <div class="moon"></div>
         <div class="star star-a">✦</div><div class="star star-b">✧</div><div class="star star-c">✦</div>
         <div class="art-caption"><span data-i18n="artCaptionTop">بلندترین شب سال</span><strong data-i18n="artCaptionBottom">کنار هم، کوتاه‌تر</strong></div>
         <div class="table-scene">
-          <div class="cloth"></div>
-          <div class="plate"></div>
+          <div class="cloth"></div><div class="plate"></div>
           <div class="watermelon"><div class="watermelon-inner"></div><i></i><b></b><em></em></div>
-          <div class="pomegranate"><span></span></div>
-          <div class="book"><span>حافظ</span></div>
-          <div class="candle"><span></span></div>
-          <div class="tea-glass"><span></span></div>
+          <div class="pomegranate"><span></span></div><div class="book"><span>حافظ</span></div>
+          <div class="candle"><span></span></div><div class="tea-glass"><span></span></div>
         </div>
       </div>
     </section>
 
-    <section class="roles-section" id="challenges">
-      <div class="section-heading roles-heading">
-        <span class="section-kicker" data-i18n="rolesKicker">مسیر ورود به جشن</span>
-        <h2 data-i18n="rolesTitle">دوست داری چطور یلدا را جشن بگیری؟</h2>
-        <p data-i18n="rolesDescription">نقشی را انتخاب کن که با علاقه و توانایی تو هماهنگ است.</p>
-      </div>
+    <section class="roles-section compact-roles" id="challenges" aria-label="Choose your entry type">
       <div class="role-grid">
         <article class="role-card role-guest">
-          <div class="role-art guest-art"><span>🍉</span><i>✦</i></div>
-          <div class="role-content"><span class="role-number">01</span><h3 data-i18n="guestTitle">ورود به عنوان مهمان</h3><p data-i18n="guestText">در چالش‌هایی که بلاگرها برگزار می‌کنند شرکت کن و از جشن لذت ببر.</p><button class="button button-primary role-button" id="guestEnter" type="button" data-i18n="guestButton">ورود به عنوان مهمان</button></div>
+          <div class="role-content"><h3 data-i18n="guestTitle">ورود به عنوان مهمان</h3><button class="button button-primary role-button" id="guestEnter" type="button" data-i18n="guestButton">ورود به عنوان مهمان</button></div>
         </article>
         <article class="role-card role-blogger">
-          <div class="role-art blogger-art"><span>🎙️</span><i>✦</i></div>
-          <div class="role-content"><span class="role-number">02</span><h3 data-i18n="bloggerTitle">ورود به عنوان بلاگر معروف</h3><p data-i18n="bloggerText">اگر از اجرا، صحبت جلوی دوربین و تعامل با کاربران لذت می‌بری، چالش خودت را بساز.</p><button class="button button-primary role-button" id="bloggerEnter" type="button" data-i18n="bloggerButton">ورود به عنوان بلاگر</button></div>
+          <div class="role-content"><h3 data-i18n="bloggerTitle">ورود به عنوان بلاگر معروف</h3><button class="button button-primary role-button" id="bloggerEnter" type="button" data-i18n="bloggerButton">ورود به عنوان بلاگر</button></div>
         </article>
         <article class="role-card role-advertiser">
-          <div class="role-art advertiser-art"><span>📣</span><i>✦</i></div>
-          <div class="role-content"><span class="role-number">03</span><h3 data-i18n="advertiserTitle">ورود به عنوان تبلیغ‌کننده</h3><p data-i18n="advertiserText">اطلاعات تبلیغت را برای مدیریت بفرست تا پس از بررسی، در سایت منتشر شود.</p><button class="button button-outline role-button" id="advertiserEnter" type="button" data-i18n="advertiserButton">ارسال درخواست تبلیغ</button></div>
+          <div class="role-content"><h3 data-i18n="advertiserTitle">ورود به عنوان تبلیغ‌کننده</h3><button class="button button-outline role-button" id="advertiserEnter" type="button" data-i18n="advertiserButton">ارسال درخواست تبلیغ</button></div>
         </article>
       </div>
-      <p class="roles-footnote" data-i18n="rolesFootnote">بلاگرها با انتخاب خودشان ثبت‌نام می‌کنند؛ مدیریت بر محتوای منتشرشده و رعایت قوانین نظارت دارد.</p>
-    </section>
-
-    <section class="section" id="guide">
-      <div class="section-heading">
-        <span class="section-kicker" data-i18n="featuresKicker">راهنمای کوتاه جشن</span>
-        <h2 data-i18n="featuresTitle">در جشن چه بخش‌هایی خواهیم داشت؟</h2>
-        <p data-i18n="featuresDescription">نمایی کوتاه از بخش‌هایی که به‌تدریج به جشن اضافه می‌شوند.</p>
-      </div>
-      <div class="feature-grid">
-        <article class="feature-card"><div class="feature-icon icon-red">💬</div><h3 data-i18n="featureChatTitle">گپ و گفت</h3><p data-i18n="featureChatText">در فضای عمومی یا دورهمی‌های کوچک با دیگران گفتگو کن.</p></article>
-        <article class="feature-card"><div class="feature-icon icon-gold">🎲</div><h3 data-i18n="featureGameTitle">بازی‌های یلدایی</h3><p data-i18n="featureGameText">چیستان، حافظه و بازی‌های سرگرم‌کننده گروهی.</p></article>
-        <article class="feature-card"><div class="feature-icon icon-green">📖</div><h3 data-i18n="featureCultureTitle">فرهنگ و حافظ</h3><p data-i18n="featureCultureText">با شعر، قصه و رسم‌های شب یلدا همراه شو.</p></article>
-        <article class="feature-card"><div class="feature-icon icon-pink">🎁</div><h3 data-i18n="featureGiftTitle">هدیه و یادگاری</h3><p data-i18n="featureGiftText">کارت تبریک و یادگاری دیجیتال برای دوستانت بساز.</p></article>
-      </div>
-    </section>
-
-    <section class="gathering-section" id="gatherings">
-      <div class="gathering-copy">
-        <span class="section-kicker" data-i18n="gatherKicker">کنار هم، بدون شلوغی</span>
-        <h2 data-i18n="gatherTitle">هر جمع، جای خودش</h2>
-        <p data-i18n="gatherDescription">به سالن اصلی جشن سر بزن، سریع وارد یک دورهمی شو یا با دوستانت اتاق خصوصی بساز. اتاق‌های عمومی فقط هنگام نیاز ایجاد می‌شوند.</p>
-        <ul class="gather-list">
-          <li><span>✓</span><span data-i18n="gatherPoint1">سالن اصلی برای برنامه مشترک همه</span></li>
-          <li><span>✓</span><span data-i18n="gatherPoint2">ورود سریع به دورهمی دارای ظرفیت</span></li>
-          <li><span>✓</span><span data-i18n="gatherPoint3">اتاق خصوصی با دعوت دوستان</span></li>
-        </ul>
-      </div>
-      <div class="gathering-visual">
-        <div class="visual-window">
-          <div class="window-top"><span></span><span></span><span></span><small data-i18n="previewLabel">پیش‌نمایش دورهمی‌ها</small></div>
-          <div class="room-main"><div class="room-live">● <span data-i18n="liveLabel">سالن اصلی</span></div><div class="room-people">👥 <b>—</b></div><strong data-i18n="mainHall">جشن بزرگ یلدا</strong><small data-i18n="mainHallSub">برنامه و گفت‌وگوی عمومی</small></div>
-          <div class="room-row"><div class="room-avatar">🍉</div><div><b data-i18n="roomOne">دورهمی دوستانه</b><small data-i18n="roomOneSub">ورود سریع</small></div><span class="room-arrow">↗</span></div>
-          <div class="room-row"><div class="room-avatar purple">🌙</div><div><b data-i18n="roomTwo">اتاق خصوصی</b><small data-i18n="roomTwoSub">با کد دعوت</small></div><span class="room-arrow">↗</span></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="final-cta" id="about">
-      <div class="cta-decoration">🍉</div>
-      <span class="section-kicker" data-i18n="ctaKicker">جشن از همین‌جا شروع می‌شود</span>
-      <h2 data-i18n="ctaTitle">برای ساختن یک خاطره یلدایی آماده‌ای؟</h2>
-      <p data-i18n="ctaDescription">فعلاً نسخه آغازین در حال آماده‌سازی است. به‌زودی دورهمی‌ها را با هم تجربه می‌کنیم.</p>
-      <button class="button button-primary" type="button" id="ctaGuest" data-i18n="ctaButton">ورود به جشن</button>
     </section>
   </main>
-
-  <footer class="site-footer">
-    <a class="brand footer-brand" href="#"><span class="brand-mark">❋</span><span data-i18n="brand">شب یلدای مجازی</span></a>
-    <span data-i18n="footerText">ساخته‌شده برای نزدیک‌تر شدن دل‌ها، در هر جای دنیا.</span>
-    <span>© <span id="year"></span> Virtual Yalda</span>
-  </footer>
 
   <section class="auth-overlay" id="authOverlay" hidden aria-modal="true" role="dialog" aria-labelledby="authTitle">
     <div class="auth-panel">

@@ -136,13 +136,6 @@ document.addEventListener("DOMContentLoaded", () => {
     catch (error) { $("advertiserMessage").textContent = error.message; }
     finally { submit.disabled = false; }
   });
-  $("ctaGuest").addEventListener("click", () => openNameEntry("guest"));
-  document.querySelector(".header-login").addEventListener("click", () => {
-    if (storedUser()) {
-      clearSession();
-      showToast(currentLanguage === "fa" ? "از جشن خارج شدی." : "You left the celebration.");
-    } else openNameEntry();
-  });
   $("authClose").addEventListener("click", closeNameEntry);
   $("authOverlay").addEventListener("click", event => {
     if (event.target === $("authOverlay")) closeNameEntry();

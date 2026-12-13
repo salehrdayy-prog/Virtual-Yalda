@@ -58,3 +58,85 @@ body{background:radial-gradient(ellipse at 50% -15%,#452033 0%,#170e19 48%,#100b
 @media(max-width:850px){.role-grid{grid-template-columns:1fr 1fr}.role-card:last-child{grid-column:1/-1}.role-card:last-child .role-content p{min-height:0}.hero{padding-top:42px}}
 @media(max-width:620px){.site-header{padding:0 16px}.hero{padding:38px 18px 28px;gap:25px}.hero-art{height:250px;order:0}.hero-copy{order:1}.hero h1{font-size:clamp(31px,9vw,42px);letter-spacing:-.7px}.hero-description{font-size:12px}.roles-section{padding:18px 18px 55px}.role-grid{grid-template-columns:1fr;gap:13px}.role-card:last-child{grid-column:auto}.role-art{height:118px}.role-art>span{font-size:48px}.role-content{padding:17px}.role-content p{min-height:0;margin-bottom:14px}.roles-heading{margin-bottom:22px}.roles-heading h2{font-size:24px}.main-nav{display:none}.header-login{display:none}.section{padding-left:18px;padding-right:18px}}
 @media(max-width:360px){.brand{font-size:12px}.language-button{padding:7px 9px}.role-content h3{font-size:15px}}
+
+/* Phase 3.1 — minimal landing screen */
+html, body { min-height: 100%; }
+body { overflow-x: hidden; }
+.site-header {
+  width: min(1120px, calc(100% - 36px));
+  height: 62px;
+  margin: 0 auto;
+  padding: 0 2px;
+  border-bottom: 1px solid #d7ad6722;
+}
+.header-actions, .main-nav { display: none !important; }
+.landing-main { width: min(1120px, 100%); margin: 0 auto; }
+.landing-hero {
+  min-height: 0;
+  padding: 22px 18px 14px;
+  gap: 18px;
+  grid-template-columns: 1.05fr .95fr;
+  align-items: center;
+}
+.landing-hero .hero-copy { order: 0; }
+.landing-hero .hero-art { order: 0; height: clamp(150px, 22vw, 230px); border-radius: 22px; }
+.landing-hero .hero h1, .landing-hero h1 { font-size: clamp(27px, 3.6vw, 43px); line-height: 1.55; margin: 8px 0; }
+.landing-hero .hero-description { margin: 4px 0 8px; font-size: 12px; }
+.landing-hero .eyebrow { font-size: 10px; }
+.landing-hero .presence-pill { margin-top: 2px; padding: 5px 9px; font-size: 10px; }
+.landing-hero .hero-art .art-caption { transform: scale(.78); transform-origin: center; }
+.landing-hero .table-scene { transform: scale(.72); transform-origin: bottom center; bottom: -34px; }
+.compact-roles { padding: 10px 18px 28px; max-width: 920px; }
+.compact-roles .role-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.compact-roles .role-card { border-radius: 17px; min-width: 0; }
+.compact-roles .role-content { padding: 13px 14px 16px; }
+.compact-roles .role-content h3 { font-size: 13px; text-align: center; min-height: 30px; margin: 0 0 9px; }
+.compact-roles .role-button {
+  min-height: 48px;
+  padding: 10px 8px;
+  border-radius: 13px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transform-origin: center;
+  animation: button-heartbeat 2.15s ease-in-out infinite;
+  will-change: transform, box-shadow;
+}
+.compact-roles .role-card:nth-child(2) .role-button { animation-delay: .22s; }
+.compact-roles .role-card:nth-child(3) .role-button { animation-delay: .44s; }
+.compact-roles .role-button:hover, .compact-roles .role-button:focus-visible { animation-play-state: paused; transform: translateY(-2px) scale(1.035); outline: 2px solid #f0cd8b; outline-offset: 3px; }
+.compact-roles .role-button:active { animation: none; transform: scale(.96); }
+@keyframes button-heartbeat {
+  0%, 62%, 100% { transform: scale(1); box-shadow: 0 8px 22px #8f284233; }
+  68% { transform: scale(1.055); box-shadow: 0 10px 30px #c34a5b70; }
+  76% { transform: scale(1); }
+  83% { transform: scale(1.035); box-shadow: 0 9px 27px #c34a5b55; }
+  90% { transform: scale(1); }
+}
+.compact-roles .role-advertiser .role-button { box-shadow: 0 8px 22px #d5a85e22; }
+.auth-overlay[hidden] { display: none !important; }
+@media (max-width: 700px) {
+  .site-header { width: calc(100% - 28px); height: 56px; }
+  .landing-hero { display: flex; flex-direction: column; gap: 12px; padding: 18px 15px 8px; }
+  .landing-hero .hero-copy { width: 100%; text-align: center; }
+  .landing-hero .hero-art { width: 100%; height: 132px; min-height: 132px; order: 0; }
+  .landing-hero .hero-copy { order: 1; }
+  .landing-hero h1 { font-size: clamp(25px, 7.4vw, 34px); line-height: 1.45; }
+  .landing-hero .hero-description { font-size: 11px; }
+  .landing-hero .art-caption { top: 10px; }
+  .landing-hero .table-scene { transform: scale(.55); bottom: -57px; }
+  .compact-roles { padding: 8px 15px 22px; }
+  .compact-roles .role-grid { grid-template-columns: 1fr; gap: 10px; }
+  .compact-roles .role-content { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+  .compact-roles .role-content h3 { flex: 1; text-align: right; min-height: 0; margin: 0; font-size: 12px; }
+  .compact-roles .role-button { width: 48%; min-height: 46px; font-size: 11px; }
+}
+@media (max-width: 360px) {
+  .compact-roles .role-content { gap: 7px; }
+  .compact-roles .role-content h3 { font-size: 11px; }
+  .compact-roles .role-button { width: 52%; font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .compact-roles .role-button { animation: none; }
+  *, *::before, *::after { scroll-behavior: auto !important; }
+}
