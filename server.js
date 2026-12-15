@@ -80,7 +80,7 @@ app.get("/api/health", async (_req, res) => {
       status: "running",
       database: "connected",
       authentication: "display-name-only",
-      version: "0.3.0",
+      version: "0.3.1",
       timestamp: new Date().toISOString()
     });
   } catch (error) {
@@ -91,7 +91,10 @@ app.get("/api/health", async (_req, res) => {
 
 app.post("/api/auth/guest", (req, res) => {
   const displayName = cleanDisplayName(req.body && req.body.displayName);
-  const requestedRole = req.body && req.body.role === "blogger" ? "blogger" : "guest";
+  const requestedRole = req.body && req.body.role ? String(req.body.role) : "guest";
+  if (requestedRole !== "guest") {
+    return res.status(403).json({ success: false, message: "ورود بلاگر با حساب کاربری مستقل در مرحله بعد فعال می‌شود." });
+  }
   if (displayName.length < 2) {
     return res.status(400).json({ success: false, message: "نام نمایشی باید حداقل ۲ حرف داشته باشد." });
   }
@@ -144,7 +147,7 @@ app.get("/api/me", authenticate, (req, res) => {
   });
 });
 
-const frontendPath = path.join(__dirname, "..", "frontend");
+const frontendPath = __dirname;
 app.use(express.static(frontendPath));
 app.get("*", (req, res, next) => {
   if (req.path.startsWith("/api/")) return res.status(404).json({ success: false, message: "API route not found." });

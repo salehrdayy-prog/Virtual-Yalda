@@ -1,0 +1,68 @@
+name: Repository integrity
+
+on:
+  push:
+    branches: [main, "repair/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: virtual_yalda_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d virtual_yalda_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: virtual_yalda_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Check JavaScript syntax
+        run: npm run check
+      - name: Apply database migrations to a clean PostgreSQL database
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in \
+            001_users.sql \
+            002_events.sql \
+            003_security.sql \
+            004_files.sql \
+            005_rooms.sql \
+            006_room_controls.sql \
+            007_games.sql \
+            008_challenges.sql \
+            009a_user_profiles_compatibility.sql \
+            009_chat_profiles.sql \
+            010_advertising.sql \
+            011_payments.sql \
+            012_admin_management.sql \
+            013_notifications.sql \
+            014_support.sql \
+            015_analytics_settings.sql \
+            016_recreation_multiplayer.sql \
+            017_public_mini_games.sql \
+            018_creator_live_rooms.sql
+          do
+            echo "Applying $file"
+            psql -v ON_ERROR_STOP=1 -f "$file"
+          done

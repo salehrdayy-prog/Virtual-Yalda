@@ -4,8 +4,9 @@
 -- Creator Live Audio / Video Rooms
 -- PostgreSQL
 --
--- Prerequisite:
--- users.id must be UUID.
+-- Prerequisites:
+-- users.id must be BIGINT (phase 1).
+-- uploaded_files.id must be BIGINT (phase 2).
 --
 -- This migration does NOT create a main celebration hall.
 -- =========================================================
@@ -19,7 +20,7 @@ BEGIN;
 CREATE TABLE IF NOT EXISTS creator_live_rooms (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
-    creator_user_id UUID NOT NULL
+    creator_user_id BIGINT NOT NULL
         REFERENCES users(id) ON DELETE CASCADE,
 
     room_type VARCHAR(10) NOT NULL
@@ -28,7 +29,7 @@ CREATE TABLE IF NOT EXISTS creator_live_rooms (
     title VARCHAR(120) NOT NULL,
     description VARCHAR(1000),
 
-    cover_file_id UUID,
+    cover_file_id BIGINT REFERENCES uploaded_files(id) ON DELETE SET NULL,
 
     capacity SMALLINT NOT NULL DEFAULT 10
         CHECK (capacity BETWEEN 3 AND 30),
@@ -111,7 +112,7 @@ CREATE TABLE IF NOT EXISTS creator_live_room_participants (
     room_id UUID NOT NULL
         REFERENCES creator_live_rooms(id) ON DELETE CASCADE,
 
-    user_id UUID NOT NULL
+    user_id BIGINT NOT NULL
         REFERENCES users(id) ON DELETE CASCADE,
 
     participant_role VARCHAR(12) NOT NULL DEFAULT 'guest'
@@ -176,7 +177,7 @@ CREATE TABLE IF NOT EXISTS creator_live_stage_requests (
     room_id UUID NOT NULL
         REFERENCES creator_live_rooms(id) ON DELETE CASCADE,
 
-    user_id UUID NOT NULL
+    user_id BIGINT NOT NULL
         REFERENCES users(id) ON DELETE CASCADE,
 
     status VARCHAR(16) NOT NULL DEFAULT 'pending'
@@ -193,7 +194,7 @@ CREATE TABLE IF NOT EXISTS creator_live_stage_requests (
     requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     handled_at TIMESTAMPTZ,
 
-    handled_by UUID
+    handled_by BIGINT
         REFERENCES users(id) ON DELETE SET NULL
 );
 
@@ -216,10 +217,10 @@ CREATE TABLE IF NOT EXISTS creator_live_stage_invitations (
     room_id UUID NOT NULL
         REFERENCES creator_live_rooms(id) ON DELETE CASCADE,
 
-    invited_user_id UUID NOT NULL
+    invited_user_id BIGINT NOT NULL
         REFERENCES users(id) ON DELETE CASCADE,
 
-    invited_by_user_id UUID NOT NULL
+    invited_by_user_id BIGINT NOT NULL
         REFERENCES users(id) ON DELETE CASCADE,
 
     status VARCHAR(16) NOT NULL DEFAULT 'pending'
@@ -255,7 +256,7 @@ CREATE TABLE IF NOT EXISTS creator_live_room_assistants (
     room_id UUID NOT NULL UNIQUE
         REFERENCES creator_live_rooms(id) ON DELETE CASCADE,
 
-    assistant_user_id UUID NOT NULL
+    assistant_user_id BIGINT NOT NULL
         REFERENCES users(id) ON DELETE CASCADE,
 
     can_mute_guests BOOLEAN NOT NULL DEFAULT FALSE,
@@ -283,7 +284,7 @@ CREATE TABLE IF NOT EXISTS creator_live_chat_messages (
     room_id UUID NOT NULL
         REFERENCES creator_live_rooms(id) ON DELETE CASCADE,
 
-    user_id UUID NOT NULL
+    user_id BIGINT NOT NULL
         REFERENCES users(id) ON DELETE CASCADE,
 
     message_text VARCHAR(2000) NOT NULL,
@@ -328,7 +329,7 @@ CREATE TABLE IF NOT EXISTS creator_live_room_polls (
     room_id UUID NOT NULL
         REFERENCES creator_live_rooms(id) ON DELETE CASCADE,
 
-    created_by_user_id UUID NOT NULL
+    created_by_user_id BIGINT NOT NULL
         REFERENCES users(id) ON DELETE CASCADE,
 
     question VARCHAR(500) NOT NULL,
@@ -355,7 +356,7 @@ CREATE TABLE IF NOT EXISTS creator_live_poll_votes (
     poll_id UUID NOT NULL
         REFERENCES creator_live_room_polls(id) ON DELETE CASCADE,
 
-    user_id UUID NOT NULL
+    user_id BIGINT NOT NULL
         REFERENCES users(id) ON DELETE CASCADE,
 
     option_index SMALLINT NOT NULL
@@ -376,7 +377,7 @@ CREATE TABLE IF NOT EXISTS creator_live_room_events (
     room_id UUID NOT NULL
         REFERENCES creator_live_rooms(id) ON DELETE CASCADE,
 
-    actor_user_id UUID
+    actor_user_id BIGINT
         REFERENCES users(id) ON DELETE SET NULL,
 
     event_type VARCHAR(50) NOT NULL,
@@ -403,10 +404,10 @@ CREATE TABLE IF NOT EXISTS creator_live_room_feedback (
     room_id UUID NOT NULL
         REFERENCES creator_live_rooms(id) ON DELETE CASCADE,
 
-    guest_user_id UUID NOT NULL
+    guest_user_id BIGINT NOT NULL
         REFERENCES users(id) ON DELETE CASCADE,
 
-    creator_user_id UUID NOT NULL
+    creator_user_id BIGINT NOT NULL
         REFERENCES users(id) ON DELETE CASCADE,
 
     rating SMALLINT NOT NULL
@@ -427,10 +428,10 @@ CREATE TABLE IF NOT EXISTS creator_live_room_reports (
     room_id UUID NOT NULL
         REFERENCES creator_live_rooms(id) ON DELETE CASCADE,
 
-    reporter_user_id UUID NOT NULL
+    reporter_user_id BIGINT NOT NULL
         REFERENCES users(id) ON DELETE CASCADE,
 
-    reported_user_id UUID
+    reported_user_id BIGINT
         REFERENCES users(id) ON DELETE SET NULL,
 
     category VARCHAR(40) NOT NULL,
@@ -451,7 +452,7 @@ CREATE TABLE IF NOT EXISTS creator_live_room_reports (
 
     reviewed_at TIMESTAMPTZ,
 
-    reviewed_by UUID
+    reviewed_by BIGINT
         REFERENCES users(id) ON DELETE SET NULL
 );
 

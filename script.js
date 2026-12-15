@@ -95,8 +95,10 @@ function closeNameEntry() {
   $("authMessage").textContent = "";
 }
 
+const API_BASE = String(window.VIRTUAL_YALDA_API_BASE || "").replace(/\/+$/, "");
+
 async function api(path, body) {
-  const response = await fetch(path, {
+  const response = await fetch(`${API_BASE}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
@@ -116,13 +118,13 @@ async function enterWithName(displayName) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  $("year").textContent = new Date().getFullYear();
+  if ($("year")) $("year").textContent = new Date().getFullYear();
   $("languageToggle").addEventListener("click", () => {
     setLanguage(currentLanguage === "fa" ? "en" : "fa");
     updateHeader();
   });
   $("guestEnter").addEventListener("click", () => openNameEntry("guest"));
-  $("bloggerEnter").addEventListener("click", () => openNameEntry("blogger"));
+  $("bloggerEnter").addEventListener("click", () => showToast(currentLanguage === "fa" ? "ثبت‌نام بلاگر با نام کاربری و رمز عبور هنوز فعال نشده است." : "Blogger registration with a username and password is not available yet."));
   $("advertiserEnter").addEventListener("click", () => { $("advertiserOverlay").hidden = false; $("advertiserMessage").textContent = ""; });
   $("advertiserClose").addEventListener("click", () => { $("advertiserOverlay").hidden = true; });
   $("advertiserOverlay").addEventListener("click", event => { if (event.target === $("advertiserOverlay")) $("advertiserOverlay").hidden = true; });
@@ -166,7 +168,7 @@ function getPresenceId() {
 
 async function sendPresenceHeartbeat() {
   try {
-    const response = await fetch("/api/presence/heartbeat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visitorId: getPresenceId() }) });
+    const response = await fetch(`${API_BASE}/api/presence/heartbeat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visitorId: getPresenceId() }) });
     if (!response.ok) return;
     const data = await response.json();
     if (Number.isFinite(data.count)) $("presenceCount").textContent = new Intl.NumberFormat(currentLanguage === "fa" ? "fa-IR" : "en-US").format(data.count);
