@@ -3,10 +3,11 @@
   "version": "0.3.1",
   "private": true,
   "description": "Virtual Yalda - compact bilingual landing page with animated role buttons, name-only entry and live presence",
-  "main": "backend/server.js",
+  "main": "server.js",
   "scripts": {
-    "start": "node backend/server.js",
-    "dev": "node --watch backend/server.js"
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "check": "node --check server.js && node --check script.js && node --check app.js"
   },
   "engines": {
     "node": ">=18"
