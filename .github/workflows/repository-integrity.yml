@@ -61,7 +61,8 @@ jobs:
             015_analytics_settings.sql \
             016_recreation_multiplayer.sql \
             017_public_mini_games.sql \
-            018_creator_live_rooms.sql
+            018_creator_live_rooms.sql \\
+            019_runtime_support.sql \\
           do
             echo "Applying $file"
             psql -v ON_ERROR_STOP=1 -f "$file"

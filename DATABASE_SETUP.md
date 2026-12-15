@@ -23,6 +23,7 @@ Run these SQL files against a fresh PostgreSQL database in this exact order, sto
 17. 016_recreation_multiplayer.sql
 18. 017_public_mini_games.sql
 19. 018_creator_live_rooms.sql
+20. 019_runtime_support.sql
 
 The compatibility migration 009a is deliberately executed after 004_files.sql (so uploaded_files exists) and before 009_chat_profiles.sql.
 
@@ -36,6 +37,8 @@ Required environment variables:
 - DATABASE_URL
 - JWT_SECRET (at least 32 characters)
 - CLIENT_ORIGIN (the exact frontend origin; comma-separated origins are accepted)
+
+Migration 019 creates the `virtual_yalda` schema and the two runtime tables used by the current API: `presence_sessions` and `advertising_requests`.
 
 The backend currently supports temporary guest entry by display name, presence heartbeat, advertising request intake, and health checks. Blogger registration/login and the designed product features are not implemented yet; the API rejects blogger role elevation through guest entry.
 
