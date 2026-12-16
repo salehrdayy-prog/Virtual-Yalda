@@ -299,6 +299,68 @@ app.post("/api/creator/rooms/:roomId/end", authenticate, requireBlogger, creator
   }
 });
 
+
+const liveKitTokenLimit = rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false });
+app.post("/api/creator/rooms/:roomId/livekit-token", authenticate, requireBlogger, liveKitTokenLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(roomId)) {
+    return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  }
+  const liveKitUrl = String(process.env.LIVEKIT_URL || "").trim();
+  const liveKitKey = String(process.env.LIVEKIT_API_KEY || "").trim();
+  const liveKitSecret = String(process.env.LIVEKIT_API_SECRET || "").trim();
+  if (!liveKitUrl || !liveKitKey || !liveKitSecret) {
+    return res.status(503).json({ success: false, code: "LIVEKIT_NOT_CONFIGURED", message: "اتصال سرویس صوتی و تصویری هنوز روی سرور تنظیم نشده است." });
+  }
+  try {
+    const found = await pool.query(
+      "SELECT id, room_type, title, capacity, status FROM creator_live_rooms WHERE id = $1 AND creator_user_id = $2 LIMIT 1",
+      [roomId, req.user.sub]
+    );
+    const room = found.rows[0];
+    if (!room) return res.status(404).json({ success: false, message: "اتاق متعلق به این حساب پیدا نشد." });
+    if (!["scheduled", "live"].includes(room.status)) return res.status(409).json({ success: false, message: "این اتاق فعال نیست." });
+    const { AccessToken, RoomServiceClient } = await import("livekit-server-sdk");
+    const roomName = "vy_" + String(room.id).replace(/-/g, "");
+    const roomService = new RoomServiceClient(liveKitUrl, liveKitKey, liveKitSecret);
+    let liveRooms = await roomService.listRooms([roomName]);
+    if (!liveRooms.some(item => item.name === roomName)) {
+      try {
+        await roomService.createRoom({ name: roomName, maxParticipants: room.capacity, emptyTimeout: 300 });
+      } catch (createError) {
+        liveRooms = await roomService.listRooms([roomName]);
+        if (!liveRooms.some(item => item.name === roomName)) throw createError;
+      }
+    }
+    await pool.query(
+      "UPDATE creator_live_rooms SET status = 'live', started_at = COALESCE(started_at, NOW()), updated_at = NOW() WHERE id = $1 AND creator_user_id = $2 AND status IN ('scheduled', 'live')",
+      [roomId, req.user.sub]
+    );
+    const access = new AccessToken(liveKitKey, liveKitSecret, {
+      identity: "blogger_" + String(req.user.sub),
+      name: String(req.user.displayName || "Blogger").slice(0, 64),
+      ttl: "2h"
+    });
+    access.addGrant({
+      roomJoin: true,
+      room: roomName,
+      canPublish: true,
+      canSubscribe: true,
+      canPublishData: true
+    });
+    const token = await access.toJwt();
+    res.json({
+      success: true,
+      serverUrl: liveKitUrl,
+      token,
+      room: { id: room.id, title: room.title, roomType: room.room_type, capacity: room.capacity }
+    });
+  } catch (error) {
+    console.error("LiveKit host token failed:", error.message);
+    res.status(503).json({ success: false, message: "آماده‌سازی اتاق زنده انجام نشد. تنظیمات سرویس و دسترسی سرور را بررسی کن." });
+  }
+});
+
 const chatReadLimit = rateLimit({ windowMs: 60 * 1000, limit: 90, standardHeaders: "draft-7", legacyHeaders: false });
 const chatWriteLimit = rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false });
 
