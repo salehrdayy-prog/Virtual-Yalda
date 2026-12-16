@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100b12">
+  <title>چت عمومی | شب یلدای مجازی</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=20261217-chat1">
+  <script defer src="config.js?v=20261217-chat1"></script>
+  <script defer src="chat.js?v=20261217-chat1"></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <header class="site-header dashboard-header">
+    <a class="brand" href="dashboard.html"><span class="brand-mark">❋</span><span>شب یلدای مجازی</span></a>
+    <a class="chat-back" href="dashboard.html">بازگشت به داشبورد</a>
+  </header>
+  <main class="chat-page">
+    <section class="chat-shell">
+      <div class="chat-topbar">
+        <div><h1>💬 چت عمومی</h1><p>پیام‌ها برای همه مهمانان قابل مشاهده‌اند.</p></div>
+        <span class="user-chip" id="chatUserName">مهمان</span>
+      </div>
+      <div class="chat-messages" id="chatMessages" aria-live="polite">
+        <p class="chat-empty">در حال دریافت پیام‌ها...</p>
+      </div>
+      <form class="chat-compose" id="chatForm">
+        <input id="chatInput" name="messageText" maxlength="1000" autocomplete="off" placeholder="پیامت را بنویس..." required>
+        <button id="chatSend" type="submit">ارسال</button>
+      </form>
+      <div class="chat-feedback" id="chatFeedback" role="status" aria-live="polite"></div>
+    </section>
+    <p class="dashboard-note">لطفاً محترمانه گفتگو کن و اطلاعات خصوصی خودت یا دیگران را منتشر نکن.</p>
+  </main>
+</body>
+</html>
