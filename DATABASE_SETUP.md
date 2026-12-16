@@ -24,6 +24,7 @@ Run these SQL files against a fresh PostgreSQL database in this exact order, sto
 18. 017_public_mini_games.sql
 19. 018_creator_live_rooms.sql
 20. 019_runtime_support.sql
+21. 020_guest_public_chat.sql
 
 The compatibility migration 009a is deliberately executed after 004_files.sql (so uploaded_files exists) and before 009_chat_profiles.sql.
 
@@ -51,3 +52,8 @@ If GitHub Pages hosts the frontend separately from the API, set window.VIRTUAL_Y
 GitHub Actions runs JavaScript syntax checks and applies every migration to a clean PostgreSQL service. A green workflow verifies fresh-database migration compatibility; it does not prove production database migration safety or full application feature readiness.
 
 Never run schema migrations against a production database without a verified backup and a reviewed migration plan.
+
+
+## Public guest chat (migration 020)
+
+After deploying the backend update, run `020_guest_public_chat.sql` once in the same Neon database used by Render. This creates `virtual_yalda.guest_chat_messages`, which stores messages for temporary display-name guest sessions without changing the registered-user chat tables. The public chat API is `GET/POST /api/chat/messages`; messages are limited to 1,000 characters and rate-limited. Do not run any other migration again.
