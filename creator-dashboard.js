@@ -16,7 +16,7 @@ function roomCard(room){
  const state=document.createElement("span");state.textContent=status;
  top.append(title,state);article.append(top);
  const meta=document.createElement("div");meta.className="room-meta";meta.textContent="ظرفیت: "+room.capacity+" نفر · ایجاد: "+new Date(room.createdAt).toLocaleString("fa-IR");article.append(meta);
- if(["scheduled","live","paused"].includes(room.status)){const btn=document.createElement("button");btn.type="button";btn.className="room-end";btn.textContent="پایان‌دادن به اتاق";btn.addEventListener("click",()=>endRoom(room.id,btn));article.append(btn)}
+ if(["scheduled","live"].includes(room.status)){const join=document.createElement("button");join.type="button";join.className="room-end";join.textContent="ورود به اتاق زنده";join.addEventListener("click",()=>location.href="creator-room.html?room="+encodeURIComponent(room.id));article.append(join)}if(["scheduled","live","paused"].includes(room.status)){const btn=document.createElement("button");btn.type="button";btn.className="room-end";btn.textContent="پایان‌دادن به اتاق";btn.addEventListener("click",()=>endRoom(room.id,btn));article.append(btn)}
  return article;
 }
 async function loadRooms(){const list=$("roomList");list.replaceChildren();const data=await api("/api/creator/rooms");if(!data.rooms.length){const p=document.createElement("p");p.textContent="هنوز اتاقی نساخته‌ای.";list.append(p);return}data.rooms.forEach(room=>list.append(roomCard(room)))}
