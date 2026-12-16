@@ -21,7 +21,11 @@
       <span class="brand-mark">❋</span>
       <span data-i18n="brand">شب یلدای مجازی</span>
     </a>
-    <button class="language-button" id="languageToggle" type="button" aria-label="Change language">EN</button>
+    <div class="header-tools">
+      <span class="user-chip" id="currentUserChip" hidden></span>
+      <button class="button button-outline logout-button" id="logoutButton" type="button" hidden>خروج</button>
+      <button class="language-button" id="languageToggle" type="button" aria-label="Change language">EN</button>
+    </div>
   </header>
 
   <main id="home" class="landing-main">
@@ -58,6 +62,41 @@
         </article>
       </div>
     </section>
+  </main>
+
+  <main id="guestDashboard" class="guest-dashboard" hidden>
+    <section class="dashboard-welcome">
+      <span class="section-kicker">شب یلدای مجازی</span>
+      <h1>خوش آمدی <span id="dashboardDisplayName"></span></h1>
+      <p>ورودت با موفقیت انجام شد. از اینجا می‌توانی بخش‌های جشن را دنبال کنی.</p>
+    </section>
+    <section class="dashboard-grid" aria-label="بخش‌های جشن">
+      <article class="dashboard-card">
+        <span class="dashboard-icon">🎮</span>
+        <h2>سرگرمی‌ها</h2>
+        <p>بازی‌ها و فعالیت‌های یلدایی</p>
+        <span class="dashboard-status">در حال آماده‌سازی</span>
+      </article>
+      <article class="dashboard-card">
+        <span class="dashboard-icon">📹</span>
+        <h2>اتاق‌های ویدئویی</h2>
+        <p>دورهمی تصویری با بلاگرها</p>
+        <span class="dashboard-status">در حال آماده‌سازی</span>
+      </article>
+      <article class="dashboard-card">
+        <span class="dashboard-icon">🎙️</span>
+        <h2>اتاق‌های صوتی</h2>
+        <p>گفت‌وگو و دورهمی صوتی</p>
+        <span class="dashboard-status">در حال آماده‌سازی</span>
+      </article>
+      <article class="dashboard-card">
+        <span class="dashboard-icon">💬</span>
+        <h2>چت عمومی</h2>
+        <p>گفت‌وگوی عمومی شرکت‌کنندگان</p>
+        <span class="dashboard-status">در حال آماده‌سازی</span>
+      </article>
+    </section>
+    <p class="dashboard-note">بخش‌های این صفحه به‌تدریج به امکانات واقعی متصل می‌شوند؛ فعلاً ورود مهمان و نگهداری نشست فعال است.</p>
   </main>
 
   <section class="auth-overlay" id="authOverlay" hidden aria-modal="true" role="dialog" aria-labelledby="authTitle">
