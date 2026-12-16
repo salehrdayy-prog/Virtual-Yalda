@@ -223,7 +223,7 @@ app.get("/api/me", authenticate, (req, res) => {
 const creatorRoomReadLimit = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false });
 const creatorRoomWriteLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false });
 function requireBlogger(req, res, next) {
-  if (!req.user || req.user.role !== "blogger" || !/^\\d+$/.test(String(req.user.sub || ""))) {
+  if (!req.user || req.user.role !== "blogger" || !/^\d+$/.test(String(req.user.sub || ""))) {
     return res.status(403).json({ success: false, message: "این امکان فقط برای حساب بلاگر فعال است." });
   }
   next();
@@ -248,8 +248,8 @@ app.get("/api/creator/rooms", authenticate, requireBlogger, creatorRoomReadLimit
 });
 app.post("/api/creator/rooms", authenticate, requireBlogger, creatorRoomWriteLimit, async (req, res) => {
   const roomType = String(req.body && req.body.roomType || "");
-  const title = cleanDisplayName(req.body && req.body.title).slice(0, 120);
-  const description = String(req.body && req.body.description || "").normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F]/g, "").trim().slice(0, 1000);
+  const title = String(req.body && req.body.title || "").normalize("NFKC").trim().replace(/[<>\\u0000-\\u001F\\u007F]/g, "").replace(/\\s+/g, " ").slice(0, 120);
+  const description = String(req.body && req.body.description || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, 1000);
   const capacity = Number(req.body && req.body.capacity);
   if (!["audio", "video"].includes(roomType)) return res.status(400).json({ success: false, message: "نوع اتاق معتبر نیست." });
   if (title.length < 3) return res.status(400).json({ success: false, message: "نام اتاق باید حداقل ۳ نویسه باشد." });
