@@ -442,8 +442,9 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
     access.addGrant({
       roomJoin: true,
       room: "vy_" + String(room.id).replace(/-/g, ""),
-      canPublish: false,
+      canPublish: true,
       canSubscribe: true,
+      canPublishSources: ["microphone", "camera"],
       canPublishData: true
     });
     res.json({
