@@ -2,7 +2,7 @@
   "use strict";
   const TOKEN_KEY = "virtual_yalda_token";
   const USER_KEY = "virtual_yalda_user";
-  const API_BASE = String(window.VIRTUAL_YALDA_API_BASE || "").replace(/\\/+$/, "");
+  const API_BASE = String(window.VIRTUAL_YALDA_API_BASE || "").replace(/\/+$/, "");
   const $ = id => document.getElementById(id);
   let newestId = 0;
   let polling = false;
