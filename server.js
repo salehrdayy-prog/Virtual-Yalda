@@ -80,7 +80,8 @@ app.get("/api/health", async (_req, res) => {
       status: "running",
       database: "connected",
       authentication: "display-name-only",
-      version: "0.3.1",
+      version: "0.3.2",
+      bloggerRegistration: "enabled",
       timestamp: new Date().toISOString()
     });
   } catch (error) {
@@ -126,8 +127,9 @@ app.post("/api/auth/blogger/register", bloggerAuthLimit, async (req, res) => {
   if (!/^@[A-Za-z0-9_]{4,31}$/.test(username)) return res.status(400).json({ success: false, message: "نام کاربری باید با @ شروع شود و حداقل ۵ نویسه داشته باشد." });
   if (displayName.length < 2) return res.status(400).json({ success: false, message: "نام نمایشی باید حداقل ۲ نویسه داشته باشد." });
   if (password.length < 8 || password.length > 128) return res.status(400).json({ success: false, message: "رمز عبور باید بین ۸ تا ۱۲۸ نویسه باشد." });
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query("BEGIN");
     const exists = await client.query("SELECT id FROM users WHERE LOWER(username) = LOWER($1) LIMIT 1", [username]);
     if (exists.rowCount) { await client.query("ROLLBACK"); return res.status(409).json({ success: false, message: "این نام کاربری قبلاً ثبت شده است." }); }
@@ -150,7 +152,7 @@ app.post("/api/auth/blogger/register", bloggerAuthLimit, async (req, res) => {
     if (error.code === "23505") return res.status(409).json({ success: false, message: "این نام کاربری قبلاً ثبت شده است." });
     console.error("Blogger registration failed:", error.message);
     res.status(503).json({ success: false, message: "ثبت‌نام فعلاً ممکن نیست؛ ساختار دیتابیس را بررسی کن." });
-  } finally { client.release(); }
+  } finally { if (client) client.release(); }
 });
 app.post("/api/auth/blogger/login", bloggerAuthLimit, async (req, res) => {
   const username = String(req.body && req.body.username || "").trim();
