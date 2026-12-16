@@ -142,17 +142,31 @@ document.addEventListener("DOMContentLoaded", () => {
   $("authOverlay").addEventListener("click", event => {
     if (event.target === $("authOverlay")) closeNameEntry();
   });
-  $("authForm").addEventListener("submit", async event => {
-    event.preventDefault();
-    $("authMessage").textContent = "";
-    $("authSubmit").disabled = true;
+  let authSubmitting = false;
+  const submitGuestEntry = async () => {
+    if (authSubmitting) return;
+    authSubmitting = true;
+    const button = $("authSubmit");
+    const message = $("authMessage");
+    button.disabled = true;
+    button.textContent = currentLanguage === "fa" ? "در حال اتصال..." : "Connecting...";
+    message.textContent = "";
     try {
       await enterWithName($("displayNameInput").value);
     } catch (error) {
-      $("authMessage").textContent = error.message;
+      message.textContent = error && error.message
+        ? error.message
+        : (currentLanguage === "fa" ? "ارتباط با سرور برقرار نشد. دوباره تلاش کن." : "Could not connect to the server. Please try again.");
     } finally {
-      $("authSubmit").disabled = false;
+      authSubmitting = false;
+      button.disabled = false;
+      button.textContent = currentLanguage === "fa" ? "ورود به جشن" : "Join the celebration";
     }
+  };
+  $("authSubmit").addEventListener("click", submitGuestEntry);
+  $("authForm").addEventListener("submit", event => {
+    event.preventDefault();
+    submitGuestEntry();
   });
   setLanguage("fa");
   updateHeader();
