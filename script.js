@@ -137,7 +137,7 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast(currentLanguage === "fa" ? "از جشن خارج شدی." : "You have signed out.");
   });
   $("guestEnter").addEventListener("click", () => openNameEntry("guest"));
-  $("bloggerEnter").addEventListener("click", () => showToast(currentLanguage === "fa" ? "ثبت‌نام بلاگر با نام کاربری و رمز عبور هنوز فعال نشده است." : "Blogger registration with a username and password is not available yet."));
+  $("bloggerEnter").addEventListener("click", () => { window.location.href = new URL("blogger.html", window.location.href).href; });
   $("advertiserEnter").addEventListener("click", () => { $("advertiserOverlay").hidden = false; $("advertiserMessage").textContent = ""; });
   $("advertiserClose").addEventListener("click", () => { $("advertiserOverlay").hidden = true; });
   $("advertiserOverlay").addEventListener("click", event => { if (event.target === $("advertiserOverlay")) $("advertiserOverlay").hidden = true; });
