@@ -80,7 +80,7 @@ app.get("/api/health", async (_req, res) => {
       status: "running",
       database: "connected",
       authentication: "display-name-only",
-      version: "0.3.3",
+      version: "0.3.4",
       bloggerRegistration: "enabled",
       timestamp: new Date().toISOString()
     });
@@ -359,6 +359,135 @@ app.post("/api/creator/rooms/:roomId/livekit-token", authenticate, requireBlogge
   } catch (error) {
     console.error("LiveKit host token failed:", error.message);
     res.status(503).json({ success: false, message: "آماده‌سازی اتاق زنده انجام نشد. تنظیمات سرویس و دسترسی سرور را بررسی کن." });
+  }
+});
+
+
+const guestRoomLimit = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false });
+function requireGuest(req, res, next) {
+  if (!req.user || req.user.role !== "guest" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(req.user.sub || ""))) {
+    return res.status(403).json({ success: false, message: "برای ورود به اتاق باید با حساب مهمان وارد شده باشی." });
+  }
+  next();
+}
+app.get("/api/rooms/live", authenticate, requireGuest, guestRoomLimit, async (_req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT r.id, r.room_type AS "roomType", r.title, r.description,
+              r.capacity, r.status, r.chat_enabled AS "chatEnabled",
+              r.created_at AS "createdAt",
+              u.display_name AS "creatorName"
+       FROM creator_live_rooms r
+       JOIN users u ON u.id = r.creator_user_id
+       WHERE r.status = 'live' AND r.guest_entry_open = TRUE
+       ORDER BY r.started_at DESC NULLS LAST, r.created_at DESC
+       LIMIT 50`
+    );
+    res.json({ success: true, rooms: result.rows });
+  } catch (error) {
+    console.error("Live room listing failed:", error.message);
+    res.status(503).json({ success: false, message: "فهرست اتاق‌ها فعلاً در دسترس نیست." });
+  }
+});
+app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(roomId)) {
+    return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  }
+  const liveKitUrl = String(process.env.LIVEKIT_URL || "").trim();
+  const liveKitKey = String(process.env.LIVEKIT_API_KEY || "").trim();
+  const liveKitSecret = String(process.env.LIVEKIT_API_SECRET || "").trim();
+  if (!liveKitUrl || !liveKitKey || !liveKitSecret) {
+    return res.status(503).json({ success: false, code: "LIVEKIT_NOT_CONFIGURED", message: "سرویس صوتی و تصویری هنوز روی سرور تنظیم نشده است." });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const found = await client.query(
+      "SELECT id, room_type, title, capacity, status, guest_entry_open FROM creator_live_rooms WHERE id = $1 FOR UPDATE",
+      [roomId]
+    );
+    const room = found.rows[0];
+    if (!room || room.status !== "live" || !room.guest_entry_open) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ success: false, message: "این اتاق فعال نیست یا ورود مهمان بسته شده است." });
+    }
+    const existing = await client.query(
+      "SELECT id FROM creator_live_guest_participants WHERE room_id = $1 AND guest_id = $2 AND left_at IS NULL",
+      [roomId, req.user.sub]
+    );
+    const count = await client.query(
+      "SELECT COUNT(*)::int AS count FROM creator_live_guest_participants WHERE room_id = $1 AND left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds'",
+      [roomId]
+    );
+    if (!existing.rowCount && count.rows[0].count >= room.capacity) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ success: false, message: "ظرفیت این اتاق تکمیل است." });
+    }
+    await client.query(
+      `INSERT INTO creator_live_guest_participants (room_id, guest_id, display_name, joined_at, last_seen_at, left_at)
+       VALUES ($1, $2, $3, NOW(), NOW(), NULL)
+       ON CONFLICT (room_id, guest_id) DO UPDATE
+       SET display_name = EXCLUDED.display_name, last_seen_at = NOW(), left_at = NULL`,
+      [roomId, req.user.sub, cleanDisplayName(req.user.displayName)]
+    );
+    await client.query("COMMIT");
+    const { AccessToken } = await import("livekit-server-sdk");
+    const access = new AccessToken(liveKitKey, liveKitSecret, {
+      identity: "guest_" + String(req.user.sub),
+      name: cleanDisplayName(req.user.displayName),
+      ttl: "2h"
+    });
+    access.addGrant({
+      roomJoin: true,
+      room: "vy_" + String(room.id).replace(/-/g, ""),
+      canPublish: false,
+      canSubscribe: true,
+      canPublishData: true
+    });
+    res.json({
+      success: true,
+      serverUrl: liveKitUrl,
+      token: await access.toJwt(),
+      room: { id: room.id, title: room.title, roomType: room.room_type, capacity: room.capacity }
+    });
+  } catch (error) {
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    console.error("Guest room join failed:", error.message);
+    res.status(503).json({ success: false, message: "ورود به اتاق انجام نشد. کمی بعد دوباره تلاش کن." });
+  } finally {
+    if (client) client.release();
+  }
+});
+app.post("/api/rooms/:roomId/heartbeat", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `UPDATE creator_live_guest_participants p
+       SET last_seen_at = NOW()
+       FROM creator_live_rooms r
+       WHERE p.room_id = r.id AND p.room_id = $1 AND p.guest_id = $2
+         AND p.left_at IS NULL AND r.status = 'live'
+       RETURNING p.id`,
+      [req.params.roomId, req.user.sub]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: "حضور شما در این اتاق ثبت نشده است." });
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Guest room heartbeat failed:", error.message);
+    res.status(503).json({ success: false, message: "ثبت وضعیت حضور ممکن نشد." });
+  }
+});
+app.post("/api/rooms/:roomId/leave", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  try {
+    await pool.query(
+      "UPDATE creator_live_guest_participants SET left_at = NOW(), last_seen_at = NOW() WHERE room_id = $1 AND guest_id = $2 AND left_at IS NULL",
+      [req.params.roomId, req.user.sub]
+    );
+    res.json({ success: true, message: "از اتاق خارج شدی." });
+  } catch (error) {
+    console.error("Guest room leave failed:", error.message);
+    res.status(503).json({ success: false, message: "خروج از اتاق ثبت نشد." });
   }
 });
 
