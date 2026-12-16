@@ -80,7 +80,7 @@ app.get("/api/health", async (_req, res) => {
       status: "running",
       database: "connected",
       authentication: "display-name-only",
-      version: "0.3.2",
+      version: "0.3.3",
       bloggerRegistration: "enabled",
       timestamp: new Date().toISOString()
     });
@@ -218,6 +218,86 @@ app.get("/api/me", authenticate, (req, res) => {
   });
 });
 
+
+
+const creatorRoomReadLimit = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false });
+const creatorRoomWriteLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false });
+function requireBlogger(req, res, next) {
+  if (!req.user || req.user.role !== "blogger" || !/^\\d+$/.test(String(req.user.sub || ""))) {
+    return res.status(403).json({ success: false, message: "این امکان فقط برای حساب بلاگر فعال است." });
+  }
+  next();
+}
+app.get("/api/creator/rooms", authenticate, requireBlogger, creatorRoomReadLimit, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, room_type AS "roomType", title, description, capacity, status,
+              guest_entry_open AS "guestEntryOpen", chat_enabled AS "chatEnabled",
+              scheduled_start_at AS "scheduledStartAt", created_at AS "createdAt"
+       FROM creator_live_rooms
+       WHERE creator_user_id = $1
+       ORDER BY created_at DESC
+       LIMIT 20`,
+      [req.user.sub]
+    );
+    res.json({ success: true, rooms: result.rows });
+  } catch (error) {
+    console.error("Creator room list failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت اتاق‌ها ممکن نشد. ساختار جداول اتاق را بررسی کن." });
+  }
+});
+app.post("/api/creator/rooms", authenticate, requireBlogger, creatorRoomWriteLimit, async (req, res) => {
+  const roomType = String(req.body && req.body.roomType || "");
+  const title = cleanDisplayName(req.body && req.body.title).slice(0, 120);
+  const description = String(req.body && req.body.description || "").normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F]/g, "").trim().slice(0, 1000);
+  const capacity = Number(req.body && req.body.capacity);
+  if (!["audio", "video"].includes(roomType)) return res.status(400).json({ success: false, message: "نوع اتاق معتبر نیست." });
+  if (title.length < 3) return res.status(400).json({ success: false, message: "نام اتاق باید حداقل ۳ نویسه باشد." });
+  if (!Number.isInteger(capacity) || capacity < 3 || capacity > 30) return res.status(400).json({ success: false, message: "ظرفیت باید بین ۳ تا ۳۰ نفر باشد." });
+  try {
+    const result = await pool.query(
+      `INSERT INTO creator_live_rooms
+        (creator_user_id, room_type, title, description, capacity, status, scheduled_start_at)
+       VALUES ($1, $2, $3, $4, $5, 'scheduled', NOW())
+       RETURNING id, room_type AS "roomType", title, description, capacity, status,
+                 guest_entry_open AS "guestEntryOpen", chat_enabled AS "chatEnabled",
+                 scheduled_start_at AS "scheduledStartAt", created_at AS "createdAt"`,
+      [req.user.sub, roomType, title, description || null, capacity]
+    );
+    const room = result.rows[0];
+    await pool.query(
+      "INSERT INTO creator_live_room_events (room_id, actor_user_id, event_type, event_data) VALUES ($1, $2, 'room_created', $3::jsonb)",
+      [room.id, req.user.sub, JSON.stringify({ roomType, capacity })]
+    );
+    res.status(201).json({ success: true, message: "اتاق آماده شد. برای پخش زنده باید اتصال LiveKit فعال شود.", room });
+  } catch (error) {
+    if (error.code === "23505") return res.status(409).json({ success: false, message: "در حال حاضر یک اتاق باز داری. ابتدا آن را پایان بده." });
+    console.error("Creator room creation failed:", error.message);
+    res.status(503).json({ success: false, message: "ساخت اتاق انجام نشد. جداول مرحله اتاق‌ها و نقش بلاگر را بررسی کن." });
+  }
+});
+app.post("/api/creator/rooms/:roomId/end", authenticate, requireBlogger, creatorRoomWriteLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  try {
+    const result = await pool.query(
+      `UPDATE creator_live_rooms
+       SET status = 'ended', ended_at = NOW(), guest_entry_open = FALSE, updated_at = NOW()
+       WHERE id = $1 AND creator_user_id = $2 AND status IN ('scheduled', 'live', 'paused')
+       RETURNING id, status, ended_at AS "endedAt"`,
+      [roomId, req.user.sub]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: "اتاق باز متعلق به حساب تو پیدا نشد." });
+    await pool.query(
+      "INSERT INTO creator_live_room_events (room_id, actor_user_id, event_type, event_data) VALUES ($1, $2, 'room_ended', '{}'::jsonb)",
+      [roomId, req.user.sub]
+    );
+    res.json({ success: true, message: "اتاق پایان یافت.", room: result.rows[0] });
+  } catch (error) {
+    console.error("Creator room end failed:", error.message);
+    res.status(503).json({ success: false, message: "پایان‌دادن به اتاق ممکن نشد." });
+  }
+});
 
 const chatReadLimit = rateLimit({ windowMs: 60 * 1000, limit: 90, standardHeaders: "draft-7", legacyHeaders: false });
 const chatWriteLimit = rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false });
