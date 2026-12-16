@@ -1,24 +1,224 @@
-import { Room, RoomEvent, createLocalTracks } from "https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.esm.mjs";
-const $=id=>document.getElementById(id);
-const API=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\/+$/,"");
-const tokenKey="virtual_yalda_token";
-let room=null,localTracks=[],micTrack=null,cameraTrack=null,roomId="";
-function status(message){$("liveStatus").textContent=message}
-function token(){return localStorage.getItem(tokenKey)||""}
-function resetButtons(){const connected=!!room;$("connectButton").disabled=connected;$("micButton").disabled=!micTrack;$("cameraButton").disabled=!cameraTrack;$("leaveButton").disabled=!connected}
-function addTrack(track){const element=track.attach();if(track.kind==="video"){element.autoplay=true;element.playsInline=true;element.style.width="100%";element.style.height="100%";$("liveStage").replaceChildren(element)}else{$("liveStage").append(element)}}
-async function connect(){if(!token()){location.replace("blogger.html");return}if(!API){status("نشانی سرور تنظیم نشده است.");return}$("connectButton").disabled=true;status("در حال دریافت مجوز اتصال از سرور...");
-try{const response=await fetch(API+"/api/creator/rooms/"+encodeURIComponent(roomId)+"/livekit-token",{method:"POST",headers:{Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:"{}"});const data=await response.json().catch(()=>({}));if(!response.ok||!data.success)throw new Error(data.message||"دریافت مجوز اتصال ناموفق بود.");$("liveTitle").textContent=data.room.title;$("liveMeta").textContent=(data.room.roomType==="audio"?"اتاق صوتی":"اتاق تصویری")+" · ظرفیت "+data.room.capacity+" نفر";room=new Room({adaptiveStream:true,dynacast:true});room.on(RoomEvent.TrackSubscribed,(track)=>addTrack(track));room.on(RoomEvent.Disconnected,()=>{status("اتصال قطع شد.");room=null;localTracks=[];micTrack=null;cameraTrack=null;resetButtons()});status("در حال اتصال به سرور زنده...");
-await room.connect(data.serverUrl,data.token);
-localTracks=await createLocalTracks({audio:true,video:data.room.roomType==="video"});
-for(const track of localTracks){await room.localParticipant.publishTrack(track);if(track.kind==="audio")micTrack=track;else if(track.kind==="video"){cameraTrack=track;addTrack(track)}}
-status("اتصال زنده برقرار شد. میکروفون و دوربین در دسترس هستند.");resetButtons();
-}catch(error){status(error.message||"اتصال برقرار نشد.");if(room){await room.disconnect().catch(()=>{});room=null}resetButtons();$("connectButton").disabled=false}}
-async function leave(){if(room)await room.disconnect();localTracks.forEach(t=>t.stop());localTracks=[];micTrack=null;cameraTrack=null;room=null;$("liveStage").replaceChildren(Object.assign(document.createElement("p"),{className:"live-note",textContent:"از اتاق خارج شدی."}));status("اتصال قطع شد.");resetButtons()}
-$("connectButton").addEventListener("click",connect);$("leaveButton").addEventListener("click",leave);
-$("micButton").addEventListener("click",async()=>{if(!micTrack)return;const enabled=!micTrack.isMuted;if(enabled)await micTrack.mute();else await micTrack.unmute();$("micButton").textContent=enabled?"روشن‌کردن میکروفون":"خاموش‌کردن میکروفون"});
-$("cameraButton").addEventListener("click",async()=>{if(!cameraTrack)return;const enabled=!cameraTrack.isMuted;if(enabled)await cameraTrack.mute();else await cameraTrack.unmute();$("cameraButton").textContent=enabled?"روشن‌کردن دوربین":"خاموش‌کردن دوربین"});
-roomId=new URLSearchParams(location.search).get("room")||"";
-if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(roomId)){status("شناسه اتاق معتبر نیست.");$("connectButton").disabled=true}
-if(!token())location.replace("blogger.html");
-window.addEventListener("beforeunload",()=>{if(room)room.disconnect()});
+import { Room, RoomEvent, createLocalAudioTrack, createLocalVideoTrack } from "https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.esm.mjs";
+
+const $ = (id) => document.getElementById(id);
+const API = String(window.VIRTUAL_YALDA_API_BASE || "").replace(/\/+$/, "");
+const TOKEN_KEY = "virtual_yalda_token";
+
+let room = null;
+let micTrack = null;
+let cameraTrack = null;
+let roomId = "";
+let roomType = "audio";
+let busy = false;
+
+function status(message) {
+  $("liveStatus").textContent = message;
+}
+
+function getToken() {
+  return localStorage.getItem(TOKEN_KEY) || "";
+}
+
+function updateButtons() {
+  const connected = Boolean(room);
+  $("connectButton").disabled = connected || busy;
+  $("micButton").disabled = !connected || busy;
+  $("cameraButton").disabled = !connected || roomType !== "video" || busy;
+  $("leaveButton").disabled = !connected || busy;
+  $("micButton").textContent = micTrack ? "خاموش‌کردن میکروفون" : "فعال‌کردن میکروفون";
+  $("cameraButton").textContent = cameraTrack ? "خاموش‌کردن دوربین" : "فعال‌کردن دوربین";
+}
+
+function attachTrack(track) {
+  const element = track.attach();
+  if (track.kind === "video") {
+    element.autoplay = true;
+    element.playsInline = true;
+    element.style.width = "100%";
+    element.style.height = "100%";
+    $("liveStage").replaceChildren(element);
+  } else {
+    element.autoplay = true;
+    element.style.display = "none";
+    $("liveStage").append(element);
+  }
+}
+
+async function connect() {
+  if (!getToken()) {
+    location.replace("blogger.html");
+    return;
+  }
+  if (!API) {
+    status("نشانی سرور تنظیم نشده است.");
+    return;
+  }
+
+  busy = true;
+  updateButtons();
+  status("در حال دریافت مجوز اتصال از سرور...");
+
+  try {
+    const response = await fetch(
+      API + "/api/creator/rooms/" + encodeURIComponent(roomId) + "/livekit-token",
+      {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + getToken(),
+          "Content-Type": "application/json"
+        },
+        body: "{}"
+      }
+    );
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || "دریافت مجوز اتصال ناموفق بود.");
+    }
+
+    roomType = data.room.roomType;
+    $("liveTitle").textContent = data.room.title;
+    $("liveMeta").textContent =
+      (roomType === "audio" ? "اتاق صوتی" : "اتاق تصویری") +
+      " · ظرفیت " + data.room.capacity + " نفر";
+
+    room = new Room({ adaptiveStream: true, dynacast: true });
+    room.on(RoomEvent.TrackSubscribed, (track) => attachTrack(track));
+    room.on(RoomEvent.Disconnected, () => {
+      room = null;
+      micTrack = null;
+      cameraTrack = null;
+      status("اتصال قطع شد.");
+      updateButtons();
+    });
+
+    status("در حال اتصال به سرور زنده...");
+    await room.connect(data.serverUrl, data.token);
+
+    status("وارد اتاق شدی. میکروفون و دوربین خاموش‌اند؛ در صورت تمایل آن‌ها را روشن کن.");
+  } catch (error) {
+    if (room) {
+      await room.disconnect().catch(() => {});
+      room = null;
+    }
+    status(error.message || "اتصال برقرار نشد.");
+  } finally {
+    busy = false;
+    updateButtons();
+  }
+}
+
+async function toggleMicrophone() {
+  if (!room || busy) return;
+  busy = true;
+  updateButtons();
+
+  try {
+    if (micTrack) {
+      await room.localParticipant.unpublishTrack(micTrack);
+      micTrack.stop();
+      micTrack = null;
+      status("میکروفون خاموش شد.");
+    } else {
+      micTrack = await createLocalAudioTrack();
+      await room.localParticipant.publishTrack(micTrack);
+      status("میکروفون روشن شد.");
+    }
+  } catch (error) {
+    if (micTrack && !micTrack.isPublished) {
+      micTrack.stop();
+      micTrack = null;
+    }
+    status("تغییر وضعیت میکروفون انجام نشد: " + error.message);
+  } finally {
+    busy = false;
+    updateButtons();
+  }
+}
+
+async function toggleCamera() {
+  if (!room || roomType !== "video" || busy) return;
+  busy = true;
+  updateButtons();
+
+  try {
+    if (cameraTrack) {
+      await room.localParticipant.unpublishTrack(cameraTrack);
+      cameraTrack.stop();
+      cameraTrack = null;
+      $("liveStage").replaceChildren(
+        Object.assign(document.createElement("p"), {
+          className: "live-note",
+          textContent: "دوربین خاموش است."
+        })
+      );
+      status("دوربین خاموش شد.");
+    } else {
+      cameraTrack = await createLocalVideoTrack();
+      await room.localParticipant.publishTrack(cameraTrack);
+      attachTrack(cameraTrack);
+      status("دوربین روشن شد.");
+    }
+  } catch (error) {
+    if (cameraTrack && !cameraTrack.isPublished) {
+      cameraTrack.stop();
+      cameraTrack = null;
+    }
+    status("تغییر وضعیت دوربین انجام نشد: " + error.message);
+  } finally {
+    busy = false;
+    updateButtons();
+  }
+}
+
+async function leave() {
+  if (!room || busy) return;
+  busy = true;
+  updateButtons();
+
+  try {
+    if (micTrack) {
+      await room.localParticipant.unpublishTrack(micTrack).catch(() => {});
+      micTrack.stop();
+      micTrack = null;
+    }
+    if (cameraTrack) {
+      await room.localParticipant.unpublishTrack(cameraTrack).catch(() => {});
+      cameraTrack.stop();
+      cameraTrack = null;
+    }
+    await room.disconnect();
+    room = null;
+    $("liveStage").replaceChildren(
+      Object.assign(document.createElement("p"), {
+        className: "live-note",
+        textContent: "از اتاق خارج شدی."
+      })
+    );
+    status("اتصال قطع شد.");
+  } finally {
+    busy = false;
+    updateButtons();
+  }
+}
+
+$("connectButton").addEventListener("click", connect);
+$("micButton").addEventListener("click", toggleMicrophone);
+$("cameraButton").addEventListener("click", toggleCamera);
+$("leaveButton").addEventListener("click", leave);
+
+roomId = new URLSearchParams(location.search).get("room") || "";
+if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(roomId)) {
+  status("شناسه اتاق معتبر نیست.");
+  $("connectButton").disabled = true;
+}
+
+if (!getToken()) {
+  location.replace("blogger.html");
+}
+
+updateButtons();
+
+window.addEventListener("beforeunload", () => {
+  if (room) room.disconnect();
+});
