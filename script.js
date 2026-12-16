@@ -58,25 +58,35 @@ function saveSession(data) {
   localStorage.setItem(TOKEN_KEY, data.token);
   localStorage.setItem(USER_KEY, JSON.stringify(data.user));
   updateHeader();
+  showGuestDashboard(data.user);
 }
 
 function clearSession() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
   updateHeader();
+  $("guestDashboard").hidden = true;
+  $("home").hidden = false;
 }
 
 function updateHeader() {
   const user = storedUser();
-  const button = document.querySelector(".header-login");
-  if (!button) return;
-  if (user) {
-    button.textContent = `${user.displayName} · خروج`;
-    button.setAttribute("aria-label", "خروج از جشن");
-  } else {
-    button.textContent = currentLanguage === "fa" ? "ورود با نام" : "Enter with name";
-    button.setAttribute("aria-label", button.textContent);
+  const chip = $("currentUserChip");
+  const logout = $("logoutButton");
+  if (chip) {
+    chip.textContent = user ? user.displayName : "";
+    chip.hidden = !user;
   }
+  if (logout) logout.hidden = !user;
+}
+
+function showGuestDashboard(user) {
+  if (!user) return;
+  $("home").hidden = true;
+  $("guestDashboard").hidden = false;
+  $("dashboardDisplayName").textContent = user.displayName || "";
+  $("authOverlay").hidden = true;
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
 
 function openNameEntry(role = "guest") {
@@ -122,6 +132,10 @@ document.addEventListener("DOMContentLoaded", () => {
   $("languageToggle").addEventListener("click", () => {
     setLanguage(currentLanguage === "fa" ? "en" : "fa");
     updateHeader();
+  });
+  $("logoutButton").addEventListener("click", () => {
+    clearSession();
+    showToast(currentLanguage === "fa" ? "از جشن خارج شدی." : "You have signed out.");
   });
   $("guestEnter").addEventListener("click", () => openNameEntry("guest"));
   $("bloggerEnter").addEventListener("click", () => showToast(currentLanguage === "fa" ? "ثبت‌نام بلاگر با نام کاربری و رمز عبور هنوز فعال نشده است." : "Blogger registration with a username and password is not available yet."));
@@ -170,6 +184,9 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   setLanguage("fa");
   updateHeader();
+  const existingUser = storedUser();
+  const existingToken = localStorage.getItem(TOKEN_KEY);
+  if (existingUser && existingToken) showGuestDashboard(existingUser);
   startPresence();
 });
 
