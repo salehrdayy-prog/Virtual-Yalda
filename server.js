@@ -248,7 +248,7 @@ app.get("/api/creator/rooms", authenticate, requireBlogger, creatorRoomReadLimit
 });
 app.post("/api/creator/rooms", authenticate, requireBlogger, creatorRoomWriteLimit, async (req, res) => {
   const roomType = String(req.body && req.body.roomType || "");
-  const title = String(req.body && req.body.title || "").normalize("NFKC").trim().replace(/[<>\\u0000-\\u001F\\u007F]/g, "").replace(/\\s+/g, " ").slice(0, 120);
+  const title = String(req.body && req.body.title || "").normalize("NFKC").trim().replace(/[<>\x00-\x1F\x7F]/g, "").replace(/\s+/g, " ").slice(0, 120);
   const description = String(req.body && req.body.description || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, 1000);
   const capacity = Number(req.body && req.body.capacity);
   if (!["audio", "video"].includes(roomType)) return res.status(400).json({ success: false, message: "نوع اتاق معتبر نیست." });
