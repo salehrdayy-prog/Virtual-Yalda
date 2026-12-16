@@ -25,6 +25,7 @@ Run these SQL files against a fresh PostgreSQL database in this exact order, sto
 19. 018_creator_live_rooms.sql
 20. 019_runtime_support.sql
 21. 020_guest_public_chat.sql
+22. 021_guest_live_room_participants.sql
 
 The compatibility migration 009a is deliberately executed after 004_files.sql (so uploaded_files exists) and before 009_chat_profiles.sql.
 
@@ -57,3 +58,13 @@ Never run schema migrations against a production database without a verified bac
 ## Public guest chat (migration 020)
 
 After deploying the backend update, run `020_guest_public_chat.sql` once in the same Neon database used by Render. This creates `virtual_yalda.guest_chat_messages`, which stores messages for temporary display-name guest sessions without changing the registered-user chat tables. The public chat API is `GET/POST /api/chat/messages`; messages are limited to 1,000 characters and rate-limited. Do not run any other migration again.
+
+
+## LiveKit host and guest access
+
+Configure these server-only Render environment variables after creating the LiveKit project:
+- LIVEKIT_URL
+- LIVEKIT_API_KEY
+- LIVEKIT_API_SECRET
+
+Never put LiveKit API credentials in frontend files or send them in chat. Migration 021 adds a separate participant table for temporary UUID guest sessions; it deliberately does not force temporary guests into the registered users table. Run only 021_guest_live_room_participants.sql once after reviewing the schema and confirming a database backup. Guest seats are retained while a participant heartbeat is current and expire after 60 seconds without a heartbeat. Guest tokens are subscribe-only; guests cannot publish microphone or camera tracks in this initial stage.
