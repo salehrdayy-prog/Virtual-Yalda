@@ -140,3 +140,23 @@ body { overflow-x: hidden; }
   .compact-roles .role-button { animation: none; }
   *, *::before, *::after { scroll-behavior: auto !important; }
 }
+
+
+/* Guest dashboard — first post-login screen */
+.header-tools{display:flex;align-items:center;gap:9px}
+.header-tools [hidden]{display:none!important}
+.logout-button{padding:8px 13px;font-size:11px}
+.guest-dashboard{width:min(1000px,calc(100% - 32px));margin:34px auto 70px}
+.guest-dashboard[hidden]{display:none!important}
+.dashboard-welcome{text-align:center;padding:36px 18px 30px;border:1px solid #e5bd7530;border-radius:22px;background:linear-gradient(145deg,#2a1725,#19111b)}
+.dashboard-welcome h1{font-size:clamp(28px,5vw,42px);margin:12px 0}
+.dashboard-welcome h1 span{color:var(--gold)}
+.dashboard-welcome p{color:var(--muted);font-size:13px;line-height:2;margin:0}
+.dashboard-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-top:20px}
+.dashboard-card{min-height:180px;padding:22px;border:1px solid #e5bd7528;border-radius:18px;background:linear-gradient(145deg,#291923,#19111b)}
+.dashboard-icon{font-size:29px}
+.dashboard-card h2{font-size:17px;margin:12px 0 5px}
+.dashboard-card p{color:var(--muted);font-size:12px;margin:0 0 16px}
+.dashboard-status{display:inline-block;padding:6px 10px;border:1px solid #e5bd7540;border-radius:999px;color:var(--gold);font-size:10px}
+.dashboard-note{text-align:center;color:#ad9aa8;font-size:11px;line-height:2;margin:20px auto;max-width:650px}
+@media(max-width:600px){.guest-dashboard{width:calc(100% - 28px);margin:22px auto 45px}.dashboard-grid{grid-template-columns:1fr;gap:11px}.dashboard-card{min-height:150px;padding:18px}.dashboard-welcome{padding:28px 16px}.user-chip{font-size:11px;padding:7px 9px}.logout-button{padding:7px 9px;font-size:10px}}
