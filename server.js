@@ -172,7 +172,7 @@ app.post("/api/chat/messages", authenticate, chatWriteLimit, async (req, res) =>
   const displayName = cleanDisplayName(req.user && req.user.displayName);
   const messageText = String(req.body && req.body.messageText || "")
     .normalize("NFKC")
-    .replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g, "")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
     .trim();
 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(guestId)) {
