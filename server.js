@@ -147,6 +147,64 @@ app.get("/api/me", authenticate, (req, res) => {
   });
 });
 
+
+const chatReadLimit = rateLimit({ windowMs: 60 * 1000, limit: 90, standardHeaders: "draft-7", legacyHeaders: false });
+const chatWriteLimit = rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false });
+
+app.get("/api/chat/messages", authenticate, chatReadLimit, async (_req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, display_name AS "displayName", message_text AS "messageText", created_at AS "createdAt"
+       FROM virtual_yalda.guest_chat_messages
+       WHERE status = 'visible'
+       ORDER BY id DESC
+       LIMIT 50`
+    );
+    res.json({ success: true, messages: result.rows.reverse() });
+  } catch (error) {
+    console.error("Chat history failed:", error.message);
+    res.status(503).json({ success: false, message: "گرفتن پیام‌ها فعلاً ممکن نیست. احتمالاً جدول چت هنوز ایجاد نشده است." });
+  }
+});
+
+app.post("/api/chat/messages", authenticate, chatWriteLimit, async (req, res) => {
+  const guestId = String(req.user && req.user.sub || "");
+  const displayName = cleanDisplayName(req.user && req.user.displayName);
+  const messageText = String(req.body && req.body.messageText || "")
+    .normalize("NFKC")
+    .replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g, "")
+    .trim();
+
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(guestId)) {
+    return res.status(401).json({ success: false, message: "شناسه نشست معتبر نیست؛ دوباره وارد شو." });
+  }
+  if (messageText.length < 1 || messageText.length > 1000) {
+    return res.status(400).json({ success: false, message: "پیام باید بین ۱ تا ۱۰۰۰ نویسه باشد." });
+  }
+
+  try {
+    const recent = await pool.query(
+      `SELECT created_at FROM virtual_yalda.guest_chat_messages
+       WHERE guest_id = $1 ORDER BY id DESC LIMIT 1`,
+      [guestId]
+    );
+    if (recent.rows[0] && Date.now() - new Date(recent.rows[0].created_at).getTime() < 2000) {
+      return res.status(429).json({ success: false, message: "برای ارسال پیام بعدی کمی صبر کن." });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO virtual_yalda.guest_chat_messages (guest_id, display_name, message_text)
+       VALUES ($1, $2, $3)
+       RETURNING id, display_name AS "displayName", message_text AS "messageText", created_at AS "createdAt"`,
+      [guestId, displayName, messageText]
+    );
+    res.status(201).json({ success: true, message: result.rows[0] });
+  } catch (error) {
+    console.error("Chat message insert failed:", error.message);
+    res.status(503).json({ success: false, message: "ارسال پیام ممکن نشد. بررسی کن که مهاجرت دیتابیس چت اجرا شده باشد." });
+  }
+});
+
 const frontendPath = __dirname;
 app.use(express.static(frontendPath));
 app.get("*", (req, res, next) => {
