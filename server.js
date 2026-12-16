@@ -322,7 +322,8 @@ app.post("/api/creator/rooms/:roomId/livekit-token", authenticate, requireBlogge
     if (!["scheduled", "live"].includes(room.status)) return res.status(409).json({ success: false, message: "این اتاق فعال نیست." });
     const { AccessToken, RoomServiceClient } = await import("livekit-server-sdk");
     const roomName = "vy_" + String(room.id).replace(/-/g, "");
-    const roomService = new RoomServiceClient(liveKitUrl, liveKitKey, liveKitSecret);
+    const liveKitApiUrl = liveKitUrl.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:");
+    const roomService = new RoomServiceClient(liveKitApiUrl, liveKitKey, liveKitSecret);
     let liveRooms = await roomService.listRooms([roomName]);
     if (!liveRooms.some(item => item.name === roomName)) {
       try {
