@@ -58,7 +58,6 @@ function saveSession(data) {
   localStorage.setItem(TOKEN_KEY, data.token);
   localStorage.setItem(USER_KEY, JSON.stringify(data.user));
   updateHeader();
-  showGuestDashboard(data.user);
 }
 
 function clearSession() {
@@ -124,7 +123,7 @@ async function enterWithName(displayName) {
   const data = await api("/api/auth/guest", { displayName: cleanName, role: selectedRole });
   saveSession(data);
   closeNameEntry();
-  showToast(currentLanguage === "fa" ? `خوش آمدی ${data.user.displayName}!` : `Welcome, ${data.user.displayName}!`);
+  window.location.assign(new URL("dashboard.html", window.location.href).href);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -186,7 +185,10 @@ document.addEventListener("DOMContentLoaded", () => {
   updateHeader();
   const existingUser = storedUser();
   const existingToken = localStorage.getItem(TOKEN_KEY);
-  if (existingUser && existingToken) showGuestDashboard(existingUser);
+  if (existingUser && existingToken) {
+    window.location.replace(new URL("dashboard.html", window.location.href).href);
+    return;
+  }
   startPresence();
 });
 
