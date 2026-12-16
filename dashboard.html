@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100b12">
+  <title>داشبورد مهمان | شب یلدای مجازی</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=20261216-2">
+  <script defer src="config.js?v=20261216-2"></script>
+  <script defer src="dashboard.js?v=20261216-2"></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <header class="site-header dashboard-header">
+    <a class="brand" href="index.html"><span class="brand-mark">❋</span><span>شب یلدای مجازی</span></a>
+    <div class="header-tools">
+      <span class="user-chip" id="dashboardUserName">مهمان</span>
+      <button class="button button-outline logout-button" id="dashboardLogout" type="button">خروج</button>
+    </div>
+  </header>
+  <main class="guest-dashboard dashboard-page">
+    <section class="dashboard-welcome">
+      <span class="section-kicker">شب یلدای مجازی</span>
+      <h1>خوش آمدی <span id="dashboardDisplayName">مهمان</span></h1>
+      <p>به جشن شب یلدا خوش آمدی. از بخش‌های زیر دیدن کن.</p>
+    </section>
+    <section class="dashboard-grid" aria-label="بخش‌های جشن">
+      <article class="dashboard-card"><span class="dashboard-icon">🎮</span><h2>سرگرمی‌ها</h2><p>بازی‌ها و فعالیت‌های یلدایی</p><span class="dashboard-status">در حال توسعه</span></article>
+      <article class="dashboard-card"><span class="dashboard-icon">📹</span><h2>اتاق‌های ویدئویی</h2><p>دورهمی تصویری با بلاگرها</p><span class="dashboard-status">در حال توسعه</span></article>
+      <article class="dashboard-card"><span class="dashboard-icon">🎙️</span><h2>اتاق‌های صوتی</h2><p>گفت‌وگو و دورهمی صوتی</p><span class="dashboard-status">در حال توسعه</span></article>
+      <article class="dashboard-card"><span class="dashboard-icon">💬</span><h2>چت عمومی</h2><p>گفت‌وگوی عمومی شرکت‌کنندگان</p><span class="dashboard-status">در حال توسعه</span></article>
+    </section>
+    <p class="dashboard-note">ورود مهمان فعال است. امکانات تعاملی این بخش‌ها هنوز در حال پیاده‌سازی هستند.</p>
+  </main>
+  <div class="toast" id="dashboardToast" role="status" aria-live="polite"></div>
+</body>
+</html>
