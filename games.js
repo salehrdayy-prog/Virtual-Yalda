@@ -1,56 +1,85 @@
 (() => {
 "use strict";
 const $=id=>document.getElementById(id);
-const STORE="virtual_yalda_game_records_v1";
-const questions=[
-{q:"شب یلدا در تقویم ایرانی با کدام رویداد شناخته می‌شود؟",a:["آغاز زمستان","آغاز بهار","آغاز تابستان"],c:0},
-{q:"کدام خوراکی از نمادهای رایج شب یلداست؟",a:["هندوانه","نارگیل","آناناس"],c:0},
-{q:"کدام شاعر با فال شب یلدا پیوند شناخته‌شده‌ای دارد؟",a:["فردوسی","حافظ","ناصرخسرو"],c:1},
-{q:"شب یلدا معمولاً کدام شب سال است؟",a:["کوتاه‌ترین شب","بلندترین شب","یکی از شب‌های بهاری"],c:1},
-{q:"انار در سفره یلدا بیشتر نماد چیست؟",a:["شادابی و برکت","سرما","باران"],c:0}
-];
-const riddles=[
-{q:"آن چیست که دندان دارد اما غذا نمی‌خورد؟",a:["شانه","انار","کتاب"],c:0},
-{q:"هرچه از آن برداری بزرگ‌تر می‌شود؛ چیست؟",a:["کیسه","گودال","شمع"],c:1},
-{q:"بی‌زبان است و قصه‌های بسیار دارد؛ چیست؟",a:["کتاب","پنجره","ساعت"],c:0},
-{q:"در زمستان می‌آید و با گرما آب می‌شود؛ چیست؟",a:["برف","سنگ","برگ"],c:0},
-{q:"همیشه جلو می‌رود و هرگز برنمی‌گردد؛ چیست؟",a:["سایه","زمان","باد"],c:1}
-];
-let mode="quiz",index=0,score=0,locked=false,moves=0,first=null,matched=0,memory=[];
+const STORE="virtual_yalda_game_records_v2";
+const banks={
+quiz:{
+easy:[
+["شب یلدا با کدام فصل آغاز می‌شود؟",["زمستان","بهار","تابستان","پاییز"],0],
+["کدام میوه از نمادهای سفره یلداست؟",["هندوانه","موز","نارگیل","آناناس"],0],
+["فال یلدا بیشتر با نام کدام شاعر شناخته می‌شود؟",["حافظ","سعدی","خیام","مولانا"],0],
+["یلدا در نیم‌کره شمالی نزدیک به کدام پدیده است؟",["انقلاب زمستانی","اعتدال بهاری","انقلاب تابستانی","اعتدال پاییزی"],0],
+["کدام میوه دانه‌های قرمز فراوان دارد؟",["انار","سیب","به","گلابی"],0]
+],
+medium:[
+["واژه یلدا ریشه در کدام زبان دارد؟",["سریانی","لاتین","چینی","ترکی"],0],
+["پس از شب یلدا طول روزها در نیم‌کره شمالی چه تغییری می‌کند؟",["به‌تدریج بلندتر می‌شود","کوتاه‌تر می‌شود","ثابت می‌ماند","ناگهان دو برابر می‌شود"],0],
+["کدام اثر از نظامی گنجوی است؟",["خمسه","شاهنامه","بوستان","مثنوی"],0],
+["کدام گزینه از آیین‌های رایج شب یلداست؟",["قصه‌گویی و شعرخوانی","خانه‌تکانی نوروز","سیزده‌به‌در","آب‌پاشان"],0],
+["در تقویم میلادی، انقلاب زمستانی معمولاً در کدام ماه رخ می‌دهد؟",["دسامبر","مارس","ژوئن","سپتامبر"],0],
+["کدام شاعر سراینده شاهنامه است؟",["فردوسی","حافظ","عطار","باباطاهر"],0],
+["کدام گزینه میوه خشک نیست؟",["هندوانه تازه","کشمش","توت خشک","برگه زردآلو"],0]
+],
+hard:[
+["انقلاب زمستانی در نیم‌کره شمالی نتیجه کدام عامل اصلی است؟",["کجی محور زمین نسبت به صفحه مدار","دورتر شدن ناگهانی زمین از خورشید","توقف چرخش زمین","تغییر اندازه خورشید"],0],
+["پس از انقلاب زمستانی، نیم‌کره شمالی بیشتر به کدام سمتِ تابش مستقیم خورشید متمایل می‌شود؟",["به‌تدریج رو به خورشید","به‌تدریج دور از خورشید","بدون تغییر","فقط در شب"],0],
+["کدام اثر از عطار نیشابوری است؟",["منطق‌الطیر","گلستان","لیلی و مجنون","حدیقه"],0],
+["کدام گزینه درباره طول شب یلدا دقیق‌تر است؟",["در هر نقطه با توجه به عرض جغرافیایی فرق دارد","در همه کشورها دقیقاً برابر است","در استوا بلندترین شب سال است","در نیم‌کره جنوبی بلندترین شب است"],0],
+["کدام شاعر اثر «حدیقه‌الحقیقه» را سروده است؟",["سنایی","حافظ","سعدی","نیما"],0],
+["کدام گزینه پدیده نجومیِ مقابل انقلاب زمستانی در نیم‌کره شمالی است؟",["انقلاب تابستانی","اعتدال بهاری","ماه‌گرفتگی","خورشیدگرفتگی"],0],
+["کدام گزینه از آثار سعدی است؟",["بوستان","شاهنامه","منطق‌الطیر","هفت‌پیکر"],0],
+["علت اینکه زمان انقلاب زمستانی هر سال دقیقاً در یک ساعت ثابت نیست چیست؟",["تقویم سال و حرکت مداری زمین کاملاً با روزهای صحیح هماهنگ نیست","زمین هر سال متوقف می‌شود","خورشید هر سال کوچک‌تر می‌شود","ماه مدار زمین را تغییر می‌دهد"],0],
+["کدام یک از این‌ها منظومه‌ای از مولاناست؟",["مثنوی معنوی","خمسه","گرشاسپ‌نامه","ویس و رامین"],0],
+["در نیم‌کره جنوبی، هم‌زمان با انقلاب زمستانی نیم‌کره شمالی چه فصلی آغاز می‌شود؟",["تابستان","زمستان","پاییز","بهار"],0]
+]
+},
+riddle:{
+easy:[["آن چیست که دندان دارد اما غذا نمی‌خورد؟",["شانه","انار","کتاب"],0],["هرچه از آن برداری بزرگ‌تر می‌شود؛ چیست؟",["گودال","کیسه","شمع"],0],["بی‌زبان است و قصه‌های بسیار دارد؛ چیست؟",["کتاب","پنجره","ساعت"],0],["همیشه جلو می‌رود و برنمی‌گردد؛ چیست؟",["زمان","سایه","باد"],0]],
+medium:[["سه کلید داری و بیرون اتاق سه لامپ خاموش است. فقط یک بار اجازه ورود داری؛ چطور لامپ مربوط به هر کلید را تشخیص می‌دهی؟",["با روشن‌کردن و بررسی گرمای لامپ‌ها","با حدس‌زدن","با شمردن کلیدها"],0],["چه چیزی مال توست اما دیگران بیشتر از تو از آن استفاده می‌کنند؟",["نامت","کفشت","ساعتت"],0],["اگر دیروز فردا بود، امروز جمعه می‌شد؛ امروز چه روزی است؟",["یکشنبه","چهارشنبه","شنبه"],0],["دو پدر و دو پسر سه سیب را طوری تقسیم کردند که هرکدام یک سیب گرفتند؛ چند نفر بودند؟",["سه نفر","چهار نفر","پنج نفر"],0]],
+hard:[["چهار نفر باید از پلی باریک در شب عبور کنند؛ زمان‌ها ۱،۲،۷،۱۰ دقیقه است و چراغ‌قوه فقط یکی است. کمترین زمان عبور همه چقدر است؟",["۱۷ دقیقه","۲۰ دقیقه","۱۹ دقیقه","۲۲ دقیقه"],0],["عددی دو رقمی است؛ مجموع رقم‌ها ۹ و رقم دهگان دو برابر یکان است. عدد چیست؟",["۶۳","۷۲","۸۱","۵۴"],0],["سه جعبه با برچسب سیب، پرتقال و مخلوط داریم و همه برچسب‌ها اشتباه‌اند. با برداشتن فقط یک میوه از یک جعبه، از کدام شروع می‌کنی؟",["جعبه برچسب مخلوط","جعبه سیب","جعبه پرتقال"],0],["اگر ۵ ماشین در ۵ دقیقه ۵ قطعه بسازند، ۱۰۰ ماشین در ۵ دقیقه چند قطعه می‌سازند؟",["۱۰۰","۲۰","۵۰۰","۵"],0]]
+},
+truth:{
+easy:[["شب یلدا در آغاز زمستان است.",["درست","نادرست"],0],["حافظ شاعر ایرانی است.",["درست","نادرست"],0],["در نیم‌کره شمالی، یلدا معمولاً بلندترین شب سال است.",["درست","نادرست"],0],["انار از میوه‌های رایج سفره یلداست.",["درست","نادرست"],0]],
+medium:[["واژه یلدا معمولاً به معنی زایش دانسته می‌شود.",["درست","نادرست"],0],["در روز انقلاب زمستانی، طول روز در نیم‌کره شمالی بیشترین مقدار سال است.",["درست","نادرست"],1],["زمین به دور خورشید می‌گردد.",["درست","نادرست"],0],["فردوسی سراینده شاهنامه است.",["درست","نادرست"],0],["در نیم‌کره جنوبی، فصل‌ها با نیم‌کره شمالی یکسان‌اند.",["درست","نادرست"],1]],
+hard:[["فاصله زمین تا خورشید علت اصلی فصل‌هاست.",["درست","نادرست"],1],["در استوا، تفاوت طول روز و شب در طول سال معمولاً کمتر از عرض‌های جغرافیایی بالاست.",["درست","نادرست"],0],["انقلاب زمستانی به معنی نزدیک‌ترین فاصله زمین از خورشید است.",["درست","نادرست"],1],["در قطب شمال، شب قطبی می‌تواند چندین ماه ادامه داشته باشد.",["درست","نادرست"],0],["انقلاب زمستانی و ماه‌گرفتگی یک پدیده‌اند.",["درست","نادرست"],1]]
+},
+sequence:{
+easy:[["۲، ۴، ۶، ۸، ؟",["۱۰","۱۲","۹","۱۴"],0],["۱، ۲، ۴، ۸، ؟",["۱۶","۱۲","۱۰","۱۴"],0],["۵، ۱۰، ۱۵، ۲۰، ؟",["۲۵","۳۰","۲۲","۲۴"],0]],
+medium:[["۳، ۶، ۱۱، ۱۸، ۲۷، ؟",["۳۸","۳۶","۳۷","۴۰"],0],["۱، ۱، ۲، ۳، ۵، ۸، ؟",["۱۳","۱۲","۱۴","۱۵"],0],["۸۱، ۲۷، ۹، ۳، ؟",["۱","۰","۲","۶"],0],["۲، ۵، ۱۰، ۱۷، ۲۶، ؟",["۳۷","۳۵","۳۶","۳۸"],0]],
+hard:[["۲، ۶، ۱۲، ۲۰، ۳۰، ؟",["۴۲","۴۰","۴۴","۴۸"],0],["۱، ۴، ۹، ۱۶، ۲۵، ؟",["۳۶","۳۵","۴۹","۴۲"],0],["۲، ۳، ۵، ۹، ۱۷، ؟",["۳۳","۳۱","۳۵","۳۴"],0],["۱۰۰، ۹۶، ۸۸، ۷۶، ۶۰، ؟",["۴۰","۴۲","۴۴","۴۸"],0],["۴، ۷، ۱۳، ۲۵، ۴۹، ؟",["۹۷","۹۵","۹۸","۹۹"],0]]
+}
+};
+const words={easy:[["تارنا","انار"],["داوه","هوا"],["بش","شب"],["باکت","کتاب"]],medium:[["فحاظ","حافظ"],["ماتسز","زمستان"],["دروخ","خورد"],["دیرما","امید"]],hard:[["بلاقنا","انقلاب"],["یگدزنا","زندگی"],["رواش","شعرو؟"],["تسار","ستاره"]]};
+const seqWord={easy:[["تارنا","انار"],["بش","شب"],["باکت","کتاب"]],medium:[["فحاظ","حافظ"],["ماتسز","زمستان"],["دروخ","خورد"]],hard:[["بلاقنا","انقلاب"],["یگدزنا","زندگی"],["تسار","ستار"]]};
+let mode="quiz",difficulty="easy",index=0,score=0,locked=false,round=[],timer=null,timeLeft=0,first=null,matched=0,moves=0,memory=[];
+const labels={quiz:"مسابقه اطلاعات",riddle:"چیستان",truth:"درست یا نادرست",sequence:"الگویابی"};
 function records(){try{return JSON.parse(localStorage.getItem(STORE)||"{}")}catch{return {}}}
 function saveRecord(key,value){const all=records();all[key]=Math.max(Number(all[key]||0),value);localStorage.setItem(STORE,JSON.stringify(all))}
-function showTabs(){document.querySelectorAll(".game-tab").forEach(b=>b.classList.toggle("active",b.dataset.game===mode))}
-function startQuiz(){index=0;score=0;locked=false;drawQuestion()}
+function key(){return mode+"_"+difficulty}
+function stopTimer(){if(timer){clearInterval(timer);timer=null}}
+function shuffle(a){return [...a].sort(()=>Math.random()-.5)}
+function showTabs(){document.querySelectorAll(".game-tab").forEach(b=>b.classList.toggle("active",b.dataset.game===mode));document.querySelectorAll(".difficulty-btn").forEach(b=>b.classList.toggle("active",b.dataset.difficulty===difficulty))}
+function setMode(m){mode=m;showTabs();start()}
+function start(){stopTimer();if(mode==="memory")return startMemory();index=0;score=0;locked=false;
+ if(mode==="word"){round=shuffle(seqWord[difficulty]).slice(0,difficulty==="hard"?3:4);drawWord();return}
+ round=shuffle(banks[mode][difficulty]).slice(0,mode==="quiz"&&difficulty==="hard"?10:mode==="quiz"?5:mode==="riddle"&&difficulty==="hard"?4:5);drawQuestion()}
 function drawQuestion(){
- const list=mode==="quiz"?questions:riddles;
- if(index>=list.length){saveRecord(mode,score);$("gamePanel").innerHTML='<div class="game-result"><h2>آفرین! بازی تمام شد 🎉</h2><strong>'+score+' از ۵</strong><p>رکورد این بازی: '+records()[mode]+' امتیاز</p><button class="game-action" id="restart">بازی دوباره</button></div>';$("restart").onclick=startQuiz;return}
- const item=list[index];
- $("gamePanel").innerHTML='<div class="game-meta"><span>پرسش '+(index+1)+' از '+list.length+'</span><span>امتیاز: '+score+'</span></div><h2>'+(mode==="quiz"?"مسابقه اطلاعات یلدا":"چیستان")+'</h2><p class="game-question"></p><div class="answer-list"></div><p class="game-feedback" id="feedback"></p>';
- $("gamePanel").querySelector(".game-question").textContent=item.q;
- const wrap=$("gamePanel").querySelector(".answer-list");
- item.a.forEach((answer,i)=>{const b=document.createElement("button");b.className="answer-btn";b.textContent=answer;b.onclick=()=>choose(i,b,item.c);wrap.append(b)});
+ if(index>=round.length){finish();return}
+ const q=round[index],limit=difficulty==="hard"?15:difficulty==="medium"?22:30;
+ $("gamePanel").innerHTML='<div class="game-meta"><span>مرحله '+(index+1)+' از '+round.length+'</span><span>امتیاز: '+score+'</span><span id="clock">⏱ '+limit+' ثانیه</span></div><h2>'+labels[mode]+' | '+({easy:"آسان",medium:"متوسط",hard:"سخت"}[difficulty])+'</h2><p class="game-question"></p><div class="answer-list"></div><p class="game-feedback" id="feedback"></p>';
+ $("gamePanel").querySelector(".game-question").textContent=q[0];const wrap=$("gamePanel").querySelector(".answer-list");
+ q[1].forEach((a,i)=>{const b=document.createElement("button");b.className="answer-btn";b.textContent=a;b.onclick=()=>choose(i,b,q[2]);wrap.append(b)});
+ timeLeft=limit;timer=setInterval(()=>{timeLeft--;$("clock").textContent="⏱ "+timeLeft+" ثانیه";if(timeLeft<=0){stopTimer();choose(-1,null,q[2],true)}},1000);
 }
-function choose(choice,button,correct){
- if(locked)return;locked=true;const buttons=[...$("gamePanel").querySelectorAll(".answer-btn")];
- buttons.forEach((b,i)=>{b.disabled=true;if(i===correct)b.classList.add("correct")});
- if(choice===correct){score++;$("feedback").textContent="درست گفتی! یک امتیاز گرفتی."}else{button.classList.add("wrong");$("feedback").textContent="این بار درست نبود؛ پاسخ صحیح مشخص شده است."}
- const next=document.createElement("button");next.className="game-action";next.textContent=index===4?"دیدن نتیجه":"پرسش بعدی";next.onclick=()=>{index++;locked=false;drawQuestion()};$("gamePanel").append(next);
-}
-function startMemory(){
- const symbols=["🍉","🍎","🌰","🕯️","📚","⭐","🍇","🎁"];memory=[...symbols,...symbols].sort(()=>Math.random()-.5);first=null;matched=0;moves=0;
- $("gamePanel").innerHTML='<div class="game-meta"><span>حرکت‌ها: <b id="moves">0</b></span><span>جفت‌های پیدا شده: <b id="pairs">0 از ۸</b></span></div><h2>بازی حافظه</h2><p>دو کارت را باز کن و جفت‌های یکسان را پیدا کن.</p><div class="memory-grid" id="memoryGrid"></div><p class="game-feedback" id="memoryFeedback"></p><button class="game-action" id="memoryRestart">شروع دوباره</button>';
- const grid=$("memoryGrid");
- memory.forEach((symbol,i)=>{const b=document.createElement("button");b.className="memory-card";b.textContent="؟";b.dataset.symbol=symbol;b.onclick=()=>flip(b);grid.append(b)});
- $("memoryRestart").onclick=startMemory;
-}
-function flip(card){
- if(card.classList.contains("open")||card.classList.contains("matched")||first?.dataset.busy)return;
- card.textContent=card.dataset.symbol;card.classList.add("open");
- if(!first){first=card;return}
- moves++;$("moves").textContent=String(moves);
- if(first.dataset.symbol===card.dataset.symbol){first.classList.add("matched");card.classList.add("matched");first=null;matched++;$("pairs").textContent=matched+" از ۸";if(matched===8){const points=Math.max(0,100-moves*3);saveRecord("memory",points);$("memoryFeedback").textContent="تمام جفت‌ها پیدا شد! امتیاز این دور: "+points+" | رکورد: "+records().memory}}
- else{const prev=first;first={dataset:{busy:true}};setTimeout(()=>{prev.textContent="؟";card.textContent="؟";prev.classList.remove("open");card.classList.remove("open");first=null},700)}
-}
-function selectGame(next){mode=next;showTabs();if(mode==="memory")startMemory();else startQuiz()}
-document.addEventListener("DOMContentLoaded",()=>{document.querySelectorAll(".game-tab").forEach(b=>b.addEventListener("click",()=>selectGame(b.dataset.game)));selectGame("quiz")});
+function choose(choice,button,correct,expired=false){if(locked)return;locked=true;stopTimer();const bs=[...$("gamePanel").querySelectorAll(".answer-btn")];bs.forEach((b,i)=>{b.disabled=true;if(i===correct)b.classList.add("correct")});
+ const good=choice===correct;if(good){score+=difficulty==="hard"?3:difficulty==="medium"?2:1;$("feedback").textContent="درست است! امتیاز گرفتی."}else{$("feedback").textContent=expired?"زمان تمام شد!":"پاسخ درست مشخص شد؛ دفعه بعد بهتر می‌شود." ;if(button)button.classList.add("wrong")}
+ const next=document.createElement("button");next.className="game-action";next.textContent=index===round.length-1?"دیدن نتیجه":"مرحله بعد";next.onclick=()=>{index++;locked=false;drawQuestion()};$("gamePanel").append(next)}
+function finish(){stopTimer();saveRecord(key(),score);$("gamePanel").innerHTML='<div class="game-result"><h2>چالش تمام شد! 🏆</h2><strong>'+score+' امتیاز</strong><p>رکورد این سطح: '+records()[key()]+'</p><p>سطح دشواری: '+({easy:"آسان",medium:"متوسط",hard:"سخت"}[difficulty])+'</p><button class="game-action" id="again">تکرار چالش</button></div>';$("again").onclick=start}
+function drawWord(){if(index>=round.length){finish();return}const item=round[index],scrambled=shuffle([...item[0]]).join("‌");$("gamePanel").innerHTML='<div class="game-meta"><span>کلمه '+(index+1)+' از '+round.length+'</span><span>امتیاز: '+score+'</span></div><h2>کلمه‌سازی | سطح '+difficulty+'</h2><div class="challenge-banner">حروف را مرتب کن و واژه درست را بنویس. برای پاسخ درست در سطح سخت ۳ امتیاز می‌گیری.</div><p class="game-question" style="text-align:center;font-size:27px;letter-spacing:5px"></p><div class="word-area"><input class="word-input" id="wordAnswer" autocomplete="off" placeholder="پاسخ را بنویس..."><button class="game-action" id="wordSubmit" style="margin:0">بررسی</button></div><p class="game-feedback" id="feedback"></p>';$("gamePanel").querySelector(".game-question").textContent=scrambled;
+ const submit=()=>{if(locked)return;const value=$("wordAnswer").value.trim().replace(/\s/g,"");locked=true;const correct=item[1];if(value===correct){score+=difficulty==="hard"?3:difficulty==="medium"?2:1;$("feedback").textContent="آفرین! پاسخ درست است."}else{$("feedback").textContent="پاسخ درست: "+correct}const b=document.createElement("button");b.className="game-action";b.textContent=index===round.length-1?"دیدن نتیجه":"کلمه بعدی";b.onclick=()=>{index++;locked=false;drawWord()};$("gamePanel").append(b)};$("wordSubmit").onclick=submit;$("wordAnswer").addEventListener("keydown",e=>{if(e.key==="Enter")submit()})}
+function startMemory(){stopTimer();const symbols=["🍉","🍎","🌰","🕯️","📚","⭐","🍇","🎁"];const count=difficulty==="hard"?10:difficulty==="medium"?8:6;memory=shuffle([...symbols.slice(0,count),...symbols.slice(0,count)]);first=null;matched=0;moves=0;
+ $("gamePanel").innerHTML='<div class="game-meta"><span>حرکت‌ها: <b id="moves">0</b></span><span>جفت‌ها: <b id="pairs">0 از '+count+'</b></span><span>رکورد: '+(records()[key()]||0)+'</span></div><h2>بازی حافظه | سطح '+({easy:"آسان",medium:"متوسط",hard:"سخت"}[difficulty])+'</h2><p>جفت کارت‌ها را پیدا کن؛ در سطح سخت کارت‌های بیشتری وجود دارد.</p><div class="memory-grid" id="memoryGrid"></div><p class="game-feedback" id="memoryFeedback"></p><button class="game-action" id="memoryRestart">شروع دوباره</button>';
+ memory.forEach(symbol=>{const b=document.createElement("button");b.className="memory-card";b.textContent="؟";b.dataset.symbol=symbol;b.onclick=()=>flip(b);$("memoryGrid").append(b)});$("memoryRestart").onclick=startMemory}
+function flip(card){if(card.classList.contains("open")||card.classList.contains("matched")||first?.busy)return;card.textContent=card.dataset.symbol;card.classList.add("open");if(!first){first=card;return}moves++;$("moves").textContent=String(moves);if(first.dataset.symbol===card.dataset.symbol){first.classList.add("matched");card.classList.add("matched");first=null;matched++;$("pairs").textContent=matched+" از "+memory.length/2;if(matched===memory.length/2){const points=Math.max(0,200-moves*5);saveRecord(key(),points);$("memoryFeedback").textContent="همه جفت‌ها پیدا شد! امتیاز: "+points+" | رکورد: "+records()[key()]}}else{const previous=first;first={busy:true};setTimeout(()=>{previous.textContent="؟";card.textContent="؟";previous.classList.remove("open");card.classList.remove("open");first=null},650)}}
+document.addEventListener("DOMContentLoaded",()=>{document.querySelectorAll(".game-tab").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.game)));document.querySelectorAll(".difficulty-btn").forEach(b=>b.addEventListener("click",()=>{difficulty=b.dataset.difficulty;showTabs();start()}));showTabs();start()});
 })();
