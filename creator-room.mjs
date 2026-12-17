@@ -183,6 +183,9 @@ async function connect() {
     room.on(RoomEvent.TrackMuted, updateRoomPresentation);
     room.on(RoomEvent.TrackUnmuted, updateRoomPresentation);
     room.on(RoomEvent.Disconnected, () => {
+      void notifyHostDisconnect();
+      clearInterval(hostHeartbeatTimer);
+      hostHeartbeatTimer = null;
       room = null;
       $("audioRoomPanel").hidden = true;
       $("liveStage").hidden = false;
