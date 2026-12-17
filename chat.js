@@ -45,7 +45,8 @@
   async function loadMessages(){
     if(polling)return;polling=true;
     try{
-      const response=await fetch(API_BASE+"/api/chat/messages",{headers:{Authorization:"Bearer "+token()}});
+      const query=newestId>0?"?afterId="+encodeURIComponent(String(newestId)):"";
+      const response=await fetch(API_BASE+"/api/chat/messages"+query,{headers:{Authorization:"Bearer "+token()}});
       const data=await response.json().catch(()=>({}));
       if(response.status===401){returnToEntry();return;}
       if(!response.ok||!data.success)throw new Error(data.message||"دریافت پیام‌ها ناموفق بود.");
