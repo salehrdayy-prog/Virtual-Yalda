@@ -386,6 +386,17 @@ app.get("/api/advertising/my-requests", authenticate, async (req, res) => {
   }
 });
 
+app.post("/api/auth/admin/logout", authenticate, async (req, res) => {
+  if (req.user.role !== "admin" || !req.user.adminId || !req.authToken) return res.status(403).json({ success: false, message: "نشست مدیریتی معتبر نیست." });
+  try {
+    const tokenHash = crypto.createHash("sha256").update(req.authToken).digest("hex");
+    await pool.query("UPDATE admin_sessions SET revoked_at = NOW() WHERE admin_id = $1 AND session_token_hash = $2 AND revoked_at IS NULL", [req.user.adminId, tokenHash]);
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Admin logout failed:", error.message);
+    res.status(503).json({ success: false, message: "خروج مدیر کامل نشد." });
+  }
+});
 const presenceRateLimit = rateLimit({ windowMs: 60 * 1000, limit: 90, standardHeaders: "draft-7", legacyHeaders: false });
 app.post("/api/presence/heartbeat", presenceRateLimit, async (req, res) => {
   const visitorId = String(req.body && req.body.visitorId || "");
