@@ -81,7 +81,7 @@ app.get("/api/health", async (_req, res) => {
       app: "Virtual Yalda",
       status: "running",
       database: "connected",
-      authentication: "display-name-only",
+      authentication: "account-based-guest-and-blogger",
       version: "0.3.4",
       bloggerRegistration: "enabled",
       timestamp: new Date().toISOString()
