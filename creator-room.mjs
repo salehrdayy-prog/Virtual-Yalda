@@ -19,11 +19,43 @@ function getToken() {
   return localStorage.getItem(TOKEN_KEY) || "";
 }
 
+function renderAudioParticipants() {
+  const root = $("audioParticipants");
+  if (!root || !room) return;
+  root.replaceChildren();
+  const people = [room.localParticipant, ...room.remoteParticipants.values()];
+  if (!people.length) {
+    const empty = document.createElement("span");
+    empty.className = "audio-empty";
+    empty.textContent = "هنوز کسی به گفت‌وگو نپیوسته است.";
+    root.append(empty);
+    return;
+  }
+  for (const participant of people) {
+    const card = document.createElement("div");
+    card.className = "audio-person";
+    const avatar = document.createElement("div");
+    avatar.className = "audio-avatar";
+    avatar.textContent = "🎙️";
+    const name = document.createElement("span");
+    name.textContent = participant.name || participant.identity || "شرکت‌کننده";
+    card.append(avatar, name);
+    root.append(card);
+  }
+}
+function updateRoomPresentation() {
+  const audio = roomType === "audio";
+  $("liveStage").hidden = audio;
+  $("audioRoomPanel").hidden = !audio;
+  if (audio) renderAudioParticipants();
+}
+
 function updateButtons() {
   const connected = Boolean(room);
   $("connectButton").disabled = connected || busy;
   $("micButton").disabled = !connected || busy;
   $("cameraButton").disabled = !connected || roomType !== "video" || busy;
+  $("cameraButton").hidden = roomType === "audio";
   $("leaveButton").disabled = !connected || busy;
   $("micButton").textContent = micTrack ? "خاموش‌کردن میکروفون" : "فعال‌کردن میکروفون";
   $("cameraButton").textContent = cameraTrack ? "خاموش‌کردن دوربین" : "فعال‌کردن دوربین";
@@ -96,8 +128,12 @@ async function connect() {
       }
     });
     room.on(RoomEvent.TrackSubscribed, (track) => attachTrack(track));
+    room.on(RoomEvent.ParticipantConnected, updateRoomPresentation);
+    room.on(RoomEvent.ParticipantDisconnected, updateRoomPresentation);
     room.on(RoomEvent.Disconnected, () => {
       room = null;
+      $("audioRoomPanel").hidden = true;
+      $("liveStage").hidden = false;
       micTrack = null;
       cameraTrack = null;
       status("اتصال قطع شد.");
@@ -107,7 +143,8 @@ async function connect() {
     status("در حال اتصال به سرور زنده...");
     await room.connect(data.serverUrl, data.token);
 
-    status("وارد اتاق شدی. میکروفون و دوربین خاموش‌اند؛ در صورت تمایل آن‌ها را روشن کن.");
+    updateRoomPresentation();
+    status(roomType === "audio" ? "وارد گفت‌وگوی صوتی شدی. میکروفونت خاموش است." : "وارد اتاق تصویری شدی. میکروفون و دوربین خاموش‌اند؛ در صورت تمایل آن‌ها را روشن کن.");
   } catch (error) {
     if (room) {
       await room.disconnect().catch(() => {});
