@@ -467,6 +467,17 @@ app.post("/api/profiles/:username/favorite", authenticate, profileWriteLimit, as
   }
 });
 
+app.get("/api/favorites", authenticate, async (req, res) => {
+  const userId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
+  if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای دیدن علاقه‌مندی‌ها باید وارد حساب شوی." });
+  try {
+    const result = await pool.query("SELECT u.username, u.display_name AS \"displayName\", p.biography, p.interests FROM profile_favorites f JOIN users u ON u.id = f.target_user_id JOIN user_profiles p ON p.user_id = u.id WHERE f.user_id = $1 AND p.profile_visible = TRUE AND p.is_hidden = FALSE AND p.is_private = FALSE ORDER BY f.created_at DESC LIMIT 100", [userId]);
+    res.json({ success: true, favorites: result.rows });
+  } catch (error) {
+    console.error("Favorites list failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت علاقه‌مندی‌ها ممکن نشد." });
+  }
+});
 app.get("/api/notifications", authenticate, async (req, res) => {
   const userId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
   if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای دیدن اعلان‌ها باید با حساب ثبت‌نام‌شده وارد شوی." });
