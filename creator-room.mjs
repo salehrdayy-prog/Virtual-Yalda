@@ -66,7 +66,7 @@ function renderRoomChat(messages){
   const article=document.createElement("article");article.className="room-chat-message";
   const name=document.createElement("strong");name.textContent=item.displayName||"شرکت‌کننده";
   const body=document.createElement("span");body.textContent=item.messageText||"";
-  article.append(name,body);box.append(article);
+  article.append(name,body);box.append(article);while(box.children.length>100)box.firstElementChild.remove();
  }
  box.scrollTop=box.scrollHeight;
 }
