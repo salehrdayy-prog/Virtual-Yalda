@@ -30,6 +30,28 @@ function makeCard(room){
   const closed=document.createElement("p");closed.className="room-closed-note";
   closed.textContent="این اتاق پایان یافته و امکان ورود به آن وجود ندارد.";
   card.append(closed);
+  if(room.hasParticipated){
+   if(room.hasRated){
+    const rated=document.createElement("p");rated.className="room-rated-note";rated.textContent="از قبل به این وبلاگر امتیاز داده‌ای.";card.append(rated);
+   }else{
+    const rating=document.createElement("div");rating.className="room-rating";
+    const label=document.createElement("span");label.textContent="به وبلاگر امتیاز بده:";rating.append(label);
+    for(let value=1;value<=5;value++){
+     const button=document.createElement("button");button.type="button";button.textContent=String(value);button.setAttribute("aria-label","امتیاز "+value+" از ۵");
+     button.addEventListener("click",async()=>{
+      button.disabled=true;
+      try{
+       const response=await fetch(API+"/api/rooms/"+encodeURIComponent(room.id)+"/feedback",{method:"POST",headers:{Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:JSON.stringify({rating:value})});
+       const data=await response.json().catch(()=>({}));
+       if(!response.ok||!data.success)throw new Error(data.message||"ثبت امتیاز ممکن نشد.");
+       status(data.message||"امتیاز ثبت شد.");await load();
+      }catch(error){status(error.message||"ثبت امتیاز ممکن نشد.");button.disabled=false}
+     });
+     rating.append(button);
+    }
+    card.append(rating);
+   }
+  }
  }else{
   const button=document.createElement("button");button.className="join-room";
   button.textContent=room.hostAway?"ورود موقتاً غیرفعال است":"ورود به اتاق";
