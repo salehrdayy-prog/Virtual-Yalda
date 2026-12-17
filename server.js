@@ -522,7 +522,7 @@ const chatWriteLimit = rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeade
 
 app.get("/api/chat/messages", authenticate, chatReadLimit, async (req, res) => {
   const afterIdText = String(req.query.afterId || "");
-  if (afterIdText && (!/^\\d+$/.test(afterIdText) || !Number.isSafeInteger(Number(afterIdText)) || Number(afterIdText) < 1)) {
+  if (afterIdText && (!/^\d+$/.test(afterIdText) || !Number.isSafeInteger(Number(afterIdText)) || Number(afterIdText) < 1)) {
     return res.status(400).json({ success: false, message: "نشانگر پیام معتبر نیست." });
   }
   try {
