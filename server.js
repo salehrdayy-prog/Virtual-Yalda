@@ -788,6 +788,11 @@ app.post("/api/creator/rooms/:roomId/end", authenticate, requireBlogger, creator
       "INSERT INTO creator_live_room_events (room_id, actor_user_id, event_type, event_data) VALUES ($1, $2, 'room_ended', '{}'::jsonb)",
       [roomId, req.user.sub]
     );
+    if (process.env.LIVEKIT_URL && process.env.LIVEKIT_API_KEY && process.env.LIVEKIT_API_SECRET) {
+      const { RoomServiceClient } = await import("livekit-server-sdk");
+      const service = new RoomServiceClient(process.env.LIVEKIT_URL, process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET);
+      await service.deleteRoom("vy_" + roomId.replace(/-/g, "")).catch(error => console.error("Ended LiveKit room cleanup failed:", error.message));
+    }
     res.json({ success: true, message: "اتاق پایان یافت.", room: result.rows[0] });
   } catch (error) {
     console.error("Creator room end failed:", error.message);
@@ -1634,13 +1639,23 @@ app.use((error, _req, res, _next) => {
 
 async function processCreatorRoomDeadlines() {
   try {
-    await pool.query(
+    const expired = await pool.query(
       `UPDATE creator_live_rooms
        SET status = 'ended', ended_at = COALESCE(ended_at, NOW()),
            guest_entry_open = FALSE, updated_at = NOW()
        WHERE status = 'live' AND host_return_deadline IS NOT NULL
-         AND host_return_deadline <= NOW()`
+         AND host_return_deadline <= NOW()
+       RETURNING id`
     );
+    if (expired.rowCount && process.env.LIVEKIT_URL && process.env.LIVEKIT_API_KEY && process.env.LIVEKIT_API_SECRET) {
+      const { RoomServiceClient } = await import("livekit-server-sdk");
+      const service = new RoomServiceClient(process.env.LIVEKIT_URL, process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET);
+      for (const row of expired.rows) {
+        await service.deleteRoom("vy_" + String(row.id).replace(/-/g, "")).catch(error => {
+          console.error("Expired LiveKit room cleanup failed:", row.id, error.message);
+        });
+      }
+    }
     await pool.query(
       `UPDATE creator_live_rooms
        SET host_disconnected_at = NOW(),
