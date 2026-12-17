@@ -1,4 +1,4 @@
-import { Room, RoomEvent, createLocalAudioTrack, createLocalVideoTrack } from "https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.esm.mjs";
+import { Room, RoomEvent, VideoPresets, createLocalAudioTrack, createLocalVideoTrack } from "https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.esm.mjs";
 
 const $ = (id) => document.getElementById(id);
 const API = String(window.VIRTUAL_YALDA_API_BASE || "").replace(/\/+$/, "");
@@ -36,6 +36,10 @@ function attachTrack(track) {
     element.playsInline = true;
     element.style.width = "100%";
     element.style.height = "100%";
+    element.style.maxWidth = "100%";
+    element.style.maxHeight = "100%";
+    element.style.objectFit = "contain";
+    element.style.objectPosition = "center";
     $("liveStage").replaceChildren(element);
   } else {
     element.autoplay = true;
@@ -82,7 +86,15 @@ async function connect() {
       (roomType === "audio" ? "اتاق صوتی" : "اتاق تصویری") +
       " · ظرفیت " + data.room.capacity + " نفر";
 
-    room = new Room({ adaptiveStream: true, dynacast: true });
+    room = new Room({
+      adaptiveStream: true,
+      dynacast: true,
+      videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
+      publishDefaults: {
+        simulcast: true,
+        videoSimulcastLayers: [VideoPresets.h360, VideoPresets.h540]
+      }
+    });
     room.on(RoomEvent.TrackSubscribed, (track) => attachTrack(track));
     room.on(RoomEvent.Disconnected, () => {
       room = null;
@@ -154,7 +166,10 @@ async function toggleCamera() {
       );
       status("دوربین خاموش شد.");
     } else {
-      cameraTrack = await createLocalVideoTrack();
+      cameraTrack = await createLocalVideoTrack({
+        facingMode: "user",
+        resolution: VideoPresets.h720.resolution
+      });
       await room.localParticipant.publishTrack(cameraTrack);
       attachTrack(cameraTrack);
       status("دوربین روشن شد.");
