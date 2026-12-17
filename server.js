@@ -1266,7 +1266,7 @@ app.get("/api/creator/rooms/:roomId/stage-requests", authenticate, creatorRoomRe
   const roomId = String(req.params.roomId || "");
   if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
   try {
-    const room = await pool.query("SELECT r.creator_user_id, r.host_return_deadline, EXISTS (SELECT 1 FROM creator_live_room_assistants a WHERE a.room_id = r.id AND a.assistant_user_id = $2 AND a.can_manage_speech_requests = TRUE AND (r.host_return_deadline IS NULL OR a.can_manage_during_host_absence = TRUE)) AS assistant_allowed FROM creator_live_rooms r WHERE r.id = $1 AND r.status = 'live' LIMIT 1", [roomId, req.user.role === "blogger" ? req.user.sub : req.user.accountId]);
+    const room = await pool.query("SELECT r.creator_user_id, r.host_return_deadline, EXISTS (SELECT 1 FROM creator_live_room_assistants a WHERE a.room_id = r.id AND a.assistant_user_id = $2 AND a.can_manage_speech_requests = TRUE AND (r.host_return_deadline IS NULL OR a.can_manage_during_host_absence = TRUE)) AS assistant_allowed FROM creator_live_rooms r WHERE r.id = $1 AND r.status = 'live' AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW()) LIMIT 1", [roomId, req.user.role === "blogger" ? req.user.sub : req.user.accountId]);
     if (!room.rowCount) return res.status(404).json({ success: false, message: "اتاق فعال پیدا نشد." });
     const isOwner = req.user.role === "blogger" && String(room.rows[0].creator_user_id) === String(req.user.sub);
     const isAssistant = req.user.role === "guest" && room.rows[0].assistant_allowed;
@@ -1285,7 +1285,7 @@ app.post("/api/creator/rooms/:roomId/stage-requests/:requestId/decision", authen
   if (!validRoomId(roomId) || !validRoomId(requestId)) return res.status(400).json({ success: false, message: "شناسه اتاق یا درخواست معتبر نیست." });
   if (!["accepted", "rejected"].includes(decision)) return res.status(400).json({ success: false, message: "تصمیم درخواست معتبر نیست." });
   try {
-    const room = await pool.query("SELECT r.creator_user_id, r.room_type, r.host_return_deadline, EXISTS (SELECT 1 FROM creator_live_room_assistants a WHERE a.room_id = r.id AND a.assistant_user_id = $2 AND a.can_manage_speech_requests = TRUE AND (r.host_return_deadline IS NULL OR a.can_manage_during_host_absence = TRUE)) AS assistant_allowed FROM creator_live_rooms r WHERE r.id = $1 AND r.status = 'live' LIMIT 1", [roomId, req.user.role === "blogger" ? req.user.sub : req.user.accountId]);
+    const room = await pool.query("SELECT r.creator_user_id, r.room_type, r.host_return_deadline, EXISTS (SELECT 1 FROM creator_live_room_assistants a WHERE a.room_id = r.id AND a.assistant_user_id = $2 AND a.can_manage_speech_requests = TRUE AND (r.host_return_deadline IS NULL OR a.can_manage_during_host_absence = TRUE)) AS assistant_allowed FROM creator_live_rooms r WHERE r.id = $1 AND r.status = 'live' AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW()) LIMIT 1", [roomId, req.user.role === "blogger" ? req.user.sub : req.user.accountId]);
     if (!room.rowCount) return res.status(404).json({ success: false, message: "اتاق فعال پیدا نشد." });
     const isOwner = req.user.role === "blogger" && String(room.rows[0].creator_user_id) === String(req.user.sub);
     const isAssistant = req.user.role === "guest" && room.rows[0].assistant_allowed;
