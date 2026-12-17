@@ -67,6 +67,7 @@ function authenticate(req, res, next) {
       issuer: "virtual-yalda",
       audience: "virtual-yalda-users"
     });
+    req.authToken = token;
     next();
   } catch {
     return res.status(401).json({ success: false, message: "اعتبار ورود تمام شده است؛ دوباره با نام خود وارد شوید." });
@@ -269,6 +270,58 @@ app.post("/api/auth/guest/login", bloggerAuthLimit, async (req, res) => {
     res.status(503).json({ success: false, message: "ورود مهمان فعلاً ممکن نیست؛ کمی بعد دوباره تلاش کن." });
   }
 });
+
+
+const adminAuthLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 6, standardHeaders: "draft-7", legacyHeaders: false });
+app.post("/api/auth/admin/login", adminAuthLimit, async (req, res) => {
+  const username = String(req.body && req.body.username || "").trim();
+  const password = String(req.body && req.body.password || "");
+  if (!/^@[A-Za-z0-9_]{4,31}$/.test(username) || password.length < 1 || password.length > 128) return res.status(400).json({ success: false, message: "نام کاربری یا رمز عبور معتبر نیست." });
+  try {
+    const result = await pool.query("SELECT u.id, u.username, u.display_name, u.password_hash, a.id AS admin_id, a.role_id, r.role_key FROM users u JOIN admin_accounts a ON a.user_id = u.id JOIN admin_roles r ON r.id = a.role_id WHERE LOWER(u.username) = LOWER($1) AND u.account_status = 'active' AND a.status = 'active' AND (a.suspended_until IS NULL OR a.suspended_until <= NOW()) LIMIT 1", [username]);
+    const user = result.rows[0];
+    if (!user || !String(user.password_hash).startsWith("scrypt$")) return res.status(401).json({ success: false, message: "نام کاربری یا رمز عبور اشتباه است." });
+    const parts = user.password_hash.split("$");
+    if (parts.length !== 3) return res.status(401).json({ success: false, message: "نام کاربری یا رمز عبور اشتباه است." });
+    const expected = Buffer.from(parts[2], "hex");
+    const actual = await derivePassword(password, parts[1]);
+    if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return res.status(401).json({ success: false, message: "نام کاربری یا رمز عبور اشتباه است." });
+    const perms = await pool.query("SELECT p.permission_key FROM admin_role_permissions rp JOIN admin_permissions p ON p.id = rp.permission_id WHERE rp.role_id = $1 UNION SELECT p.permission_key FROM admin_permission_overrides o JOIN admin_permissions p ON p.id = o.permission_id WHERE o.admin_id = $2 AND o.effect = 'allow'", [user.role_id, user.admin_id]);
+    const token = jwt.sign(
+      { sub: String(user.id), role: "admin", adminId: String(user.admin_id), adminRole: user.role_key, permissions: perms.rows.map(row => row.permission_key) },
+      JWT_SECRET,
+      { expiresIn: "8h", issuer: "virtual-yalda", audience: "virtual-yalda-users" }
+    );
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    await pool.query("INSERT INTO admin_sessions (admin_id, session_token_hash, ip_address, user_agent, expires_at) VALUES ($1, $2, $3, $4, NOW() + INTERVAL '8 hours')", [user.admin_id, tokenHash, req.ip || null, String(req.headers["user-agent"] || "").slice(0, 500)]);
+    await pool.query("INSERT INTO admin_audit_logs (actor_admin_id, action_key, target_type, target_id, metadata) VALUES ($1, 'admin.login', 'admin_account', $1::text, '{}'::jsonb)", [user.admin_id]);
+    res.json({ success: true, token, user: { username: user.username, displayName: user.display_name, role: "admin", adminRole: user.role_key } });
+  } catch (error) {
+    console.error("Admin login failed:", error.message);
+    res.status(503).json({ success: false, message: "ورود مدیر ممکن نشد." });
+  }
+});
+function requireAdminPermission(permissionKey) {
+  return async (req, res, next) => {
+    if (!req.user || req.user.role !== "admin" || !/^\d+$/.test(String(req.user.adminId || "")) || !/^\d+$/.test(String(req.user.sub || "")) || !req.authToken) {
+      return res.status(403).json({ success: false, message: "دسترسی مدیریتی لازم است." });
+    }
+    try {
+      const tokenHash = crypto.createHash("sha256").update(req.authToken).digest("hex");
+      const admin = await pool.query("SELECT a.id, a.role_id FROM admin_accounts a JOIN admin_sessions s ON s.admin_id = a.id WHERE a.id = $1 AND a.user_id = $2 AND a.status = 'active' AND (a.suspended_until IS NULL OR a.suspended_until <= NOW()) AND s.session_token_hash = $3 AND s.revoked_at IS NULL AND s.expires_at > NOW() LIMIT 1", [req.user.adminId, req.user.sub, tokenHash]);
+      if (!admin.rowCount) return res.status(401).json({ success: false, message: "نشست مدیریتی معتبر نیست." });
+      const access = await pool.query("SELECT p.permission_key, o.effect FROM admin_permissions p LEFT JOIN admin_role_permissions rp ON rp.permission_id = p.id AND rp.role_id = $1 LEFT JOIN admin_permission_overrides o ON o.permission_id = p.id AND o.admin_id = $2 WHERE p.permission_key = $3 LIMIT 1", [admin.rows[0].role_id, req.user.adminId, permissionKey]);
+      const row = access.rows[0];
+      const allowed = row && (row.effect === "deny" ? false : row.effect === "allow" || Boolean(row.permission_key && await pool.query("SELECT 1 FROM admin_role_permissions rp JOIN admin_permissions p ON p.id = rp.permission_id WHERE rp.role_id = $1 AND p.permission_key = $2 LIMIT 1", [admin.rows[0].role_id, permissionKey]).then(r => r.rowCount)));
+      if (!allowed) return res.status(403).json({ success: false, message: "این سطح دسترسی برای حساب مدیر فعال نیست." });
+      req.admin = { id: String(req.user.adminId), userId: String(req.user.sub), permission: permissionKey };
+      next();
+    } catch (error) {
+      console.error("Admin permission check failed:", error.message);
+      res.status(503).json({ success: false, message: "بررسی دسترسی مدیر ممکن نشد." });
+    }
+  };
+}
 
 const presenceRateLimit = rateLimit({ windowMs: 60 * 1000, limit: 90, standardHeaders: "draft-7", legacyHeaders: false });
 app.post("/api/presence/heartbeat", presenceRateLimit, async (req, res) => {
