@@ -40,18 +40,18 @@ function startHostHeartbeat() {
   hostHeartbeat();
   hostHeartbeatTimer = setInterval(hostHeartbeat, 15000);
 }
-function notifyHostDisconnect() {
+async function notifyHostDisconnect() {
   if (hostDisconnectSent || !room || !getToken()) return;
   hostDisconnectSent = true;
   clearInterval(hostHeartbeatTimer);
   hostHeartbeatTimer = null;
   try {
-    fetch(API + "/api/creator/rooms/" + encodeURIComponent(roomId) + "/disconnect", {
+    await fetch(API + "/api/creator/rooms/" + encodeURIComponent(roomId) + "/disconnect", {
       method: "POST",
       keepalive: true,
       headers: { Authorization: "Bearer " + getToken(), "Content-Type": "application/json" },
       body: "{}"
-    }).catch(() => {});
+    });
   } catch {}
 }
 
@@ -284,6 +284,7 @@ async function leave() {
       cameraTrack.stop();
       cameraTrack = null;
     }
+    await notifyHostDisconnect();
     await room.disconnect();
     room = null;
     clearInterval(hostHeartbeatTimer);
@@ -320,5 +321,5 @@ if (!getToken()) {
 
 updateButtons();
 
-window.addEventListener("pagehide", notifyHostDisconnect);
-window.addEventListener("beforeunload", notifyHostDisconnect);
+window.addEventListener("pagehide", () => { void notifyHostDisconnect(); });
+window.addEventListener("beforeunload", () => { void notifyHostDisconnect(); });
