@@ -15,6 +15,7 @@ let hostDisconnectSent = false;
 let chatTimer = null;
 let chatSeenIds = new Set();
 let roomChatEnabled = true;
+let stageQueueTimer = null;
 
 
 async function hostHeartbeat() {
@@ -108,6 +109,62 @@ async function toggleRoomChat(){
   roomChatEnabled=Boolean(data.chatEnabled);$("chatPauseNotice").value="";await loadRoomChat();
  }catch(error){$("roomChatNotice").textContent=error.message||"تغییر وضعیت چت ممکن نشد."}
  finally{$("chatToggleButton").disabled=false}
+}
+
+
+async function loadStageRequests() {
+  if (!room) return;
+  try {
+    const response = await fetch(API + "/api/creator/rooms/" + encodeURIComponent(roomId) + "/stage-requests", {
+      headers: { Authorization: "Bearer " + getToken() },
+      cache: "no-store"
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) throw new Error(data.message || "دریافت درخواست‌های صحبت ممکن نشد.");
+    const root = $("stageRequestList");
+    root.replaceChildren();
+    $("stageRequestPanel").hidden = false;
+    if (!data.requests.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "درخواست در انتظاری وجود ندارد.";
+      root.append(empty);
+      return;
+    }
+    data.requests.forEach(item => {
+      const card = document.createElement("div");
+      card.className = "stage-request-card";
+      const name = document.createElement("strong");
+      name.textContent = item.displayName || item.username || "مهمان";
+      const accept = document.createElement("button");
+      accept.type = "button"; accept.textContent = "اجازه صحبت";
+      accept.addEventListener("click", () => handleStageDecision(item.id, "accepted", accept));
+      const reject = document.createElement("button");
+      reject.type = "button"; reject.textContent = "رد درخواست";
+      reject.className = "secondary";
+      reject.addEventListener("click", () => handleStageDecision(item.id, "rejected", reject));
+      card.append(name, accept, reject);
+      root.append(card);
+    });
+  } catch (error) {
+    $("stageRequestStatus").textContent = error.message || "صف درخواست‌ها در دسترس نیست.";
+  }
+}
+async function handleStageDecision(requestId, decision, button) {
+  button.disabled = true;
+  try {
+    const response = await fetch(API + "/api/creator/rooms/" + encodeURIComponent(roomId) + "/stage-requests/" + encodeURIComponent(requestId) + "/decision", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + getToken(), "Content-Type": "application/json" },
+      body: JSON.stringify({ decision })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) throw new Error(data.message || "ثبت تصمیم ممکن نشد.");
+    $("stageRequestStatus").textContent = data.message;
+    await loadStageRequests();
+  } catch (error) {
+    $("stageRequestStatus").textContent = error.message || "ثبت تصمیم ممکن نشد.";
+    button.disabled = false;
+  }
 }
 
 function status(message) {
@@ -260,6 +317,9 @@ async function connect() {
 
     updateRoomPresentation();
     startHostHeartbeat();
+    loadStageRequests();
+    clearInterval(stageQueueTimer);
+    stageQueueTimer = setInterval(loadStageRequests, 5000);
     chatSeenIds = new Set();
     loadRoomChat();
     clearInterval(chatTimer);
