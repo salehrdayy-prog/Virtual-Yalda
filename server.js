@@ -391,6 +391,7 @@ app.get("/api/rooms/live", authenticate, requireGuest, guestRoomLimit, async (_r
 });
 app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
+  console.info("Guest room join request received", { roomId, role: req.user && req.user.role });
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(roomId)) {
     return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
   }
@@ -398,6 +399,7 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
   const liveKitKey = String(process.env.LIVEKIT_API_KEY || "").trim();
   const liveKitSecret = String(process.env.LIVEKIT_API_SECRET || "").trim();
   if (!liveKitUrl || !liveKitKey || !liveKitSecret) {
+    console.error("Guest room join blocked: LiveKit environment variables are missing");
     return res.status(503).json({ success: false, code: "LIVEKIT_NOT_CONFIGURED", message: "سرویس صوتی و تصویری هنوز روی سرور تنظیم نشده است." });
   }
   let client;
@@ -455,8 +457,8 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
     });
   } catch (error) {
     if (client) await client.query("ROLLBACK").catch(() => {});
-    console.error("Guest room join failed:", error.message);
-    res.status(503).json({ success: false, message: "ورود به اتاق انجام نشد. کمی بعد دوباره تلاش کن." });
+    console.error("Guest room join failed:", error && (error.stack || error.message || String(error)));
+    res.status(503).json({ success: false, code: "GUEST_ROOM_JOIN_FAILED", message: "ورود به اتاق انجام نشد. کمی بعد دوباره تلاش کن." });
   } finally {
     if (client) client.release();
   }
