@@ -10,6 +10,50 @@ let cameraTrack = null;
 let roomId = "";
 let roomType = "audio";
 let busy = false;
+let hostHeartbeatTimer = null;
+let hostDisconnectSent = false;
+
+
+async function hostHeartbeat() {
+  if (!room || hostDisconnectSent) return;
+  try {
+    const response = await fetch(API + "/api/creator/rooms/" + encodeURIComponent(roomId) + "/heartbeat", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + getToken(), "Content-Type": "application/json" },
+      body: "{}"
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) {
+      status(data.message || "وضعیت حضور برگزارکننده تأیید نشد.");
+      if (response.status === 409) {
+        clearInterval(hostHeartbeatTimer);
+        hostHeartbeatTimer = null;
+      }
+    }
+  } catch {
+    status("ارتباط با سرور ناپایدار است؛ تلاش برای اتصال مجدد ادامه دارد.");
+  }
+}
+function startHostHeartbeat() {
+  hostDisconnectSent = false;
+  clearInterval(hostHeartbeatTimer);
+  hostHeartbeat();
+  hostHeartbeatTimer = setInterval(hostHeartbeat, 15000);
+}
+function notifyHostDisconnect() {
+  if (hostDisconnectSent || !room || !getToken()) return;
+  hostDisconnectSent = true;
+  clearInterval(hostHeartbeatTimer);
+  hostHeartbeatTimer = null;
+  try {
+    fetch(API + "/api/creator/rooms/" + encodeURIComponent(roomId) + "/disconnect", {
+      method: "POST",
+      keepalive: true,
+      headers: { Authorization: "Bearer " + getToken(), "Content-Type": "application/json" },
+      body: "{}"
+    }).catch(() => {});
+  } catch {}
+}
 
 function status(message) {
   $("liveStatus").textContent = message;
@@ -144,6 +188,7 @@ async function connect() {
     await room.connect(data.serverUrl, data.token);
 
     updateRoomPresentation();
+    startHostHeartbeat();
     status(roomType === "audio" ? "وارد گفت‌وگوی صوتی شدی. میکروفونت خاموش است." : "وارد اتاق تصویری شدی. میکروفون و دوربین خاموش‌اند؛ در صورت تمایل آن‌ها را روشن کن.");
   } catch (error) {
     if (room) {
@@ -241,6 +286,10 @@ async function leave() {
     }
     await room.disconnect();
     room = null;
+    clearInterval(hostHeartbeatTimer);
+    hostHeartbeatTimer = null;
+    clearInterval(hostHeartbeatTimer);
+    hostHeartbeatTimer = null;
     $("liveStage").replaceChildren(
       Object.assign(document.createElement("p"), {
         className: "live-note",
@@ -271,6 +320,5 @@ if (!getToken()) {
 
 updateButtons();
 
-window.addEventListener("beforeunload", () => {
-  if (room) room.disconnect();
-});
+window.addEventListener("pagehide", notifyHostDisconnect);
+window.addEventListener("beforeunload", notifyHostDisconnect);
