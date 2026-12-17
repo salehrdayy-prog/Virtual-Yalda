@@ -185,9 +185,18 @@ app.post("/api/presence/heartbeat", presenceRateLimit, async (req, res) => {
   const visitorId = String(req.body && req.body.visitorId || "");
   if (!/^[a-f0-9-]{36}$/i.test(visitorId)) return res.status(400).json({ success: false, message: "شناسه حضور نامعتبر است." });
   try {
-    await pool.query(`INSERT INTO virtual_yalda.presence_sessions (visitor_id, last_seen) VALUES ($1, NOW()) ON CONFLICT (visitor_id) DO UPDATE SET last_seen = NOW()`, [visitorId]);
-    const result = await pool.query(`SELECT COUNT(*)::int AS count FROM virtual_yalda.presence_sessions WHERE last_seen > NOW() - INTERVAL '90 seconds'`);
-    await pool.query(`DELETE FROM virtual_yalda.presence_sessions WHERE last_seen < NOW() - INTERVAL '1 day'`);
+    const result = await pool.query(
+      `WITH heartbeat AS (
+         INSERT INTO virtual_yalda.presence_sessions (visitor_id, last_seen)
+         VALUES ($1, NOW())
+         ON CONFLICT (visitor_id) DO UPDATE SET last_seen = NOW()
+         RETURNING visitor_id
+       )
+       SELECT COUNT(*)::int AS count
+       FROM virtual_yalda.presence_sessions
+       WHERE last_seen > NOW() - INTERVAL '90 seconds'`,
+      [visitorId]
+    );
     res.json({ success: true, count: result.rows[0].count });
   } catch (error) {
     console.error("Presence heartbeat failed:", error.message);
@@ -576,6 +585,12 @@ app.use((error, _req, res, _next) => {
   console.error(error);
   res.status(500).json({ success: false, message: "خطای داخلی سرور رخ داد." });
 });
+
+const presenceCleanupTimer = setInterval(() => {
+  pool.query("DELETE FROM virtual_yalda.presence_sessions WHERE last_seen < NOW() - INTERVAL '1 day'")
+    .catch(error => console.error("Presence cleanup failed:", error.message));
+}, 6 * 60 * 60 * 1000);
+presenceCleanupTimer.unref();
 
 const server = app.listen(PORT, () => console.log(`Virtual Yalda is running on port ${PORT}`));
 async function shutdown() {
