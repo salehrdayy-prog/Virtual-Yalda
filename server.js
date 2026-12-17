@@ -324,6 +324,38 @@ function requireAdminPermission(permissionKey) {
 }
 
 
+app.get("/api/admin/rooms/monitor", authenticate, requireAdminPermission("rooms.monitor"), async (req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT r.id, r.title, r.room_type AS \"roomType\", r.status, r.capacity, r.started_at AS \"startedAt\", r.host_disconnected_at AS \"hostDisconnectedAt\", r.host_return_deadline AS \"hostReturnDeadline\", (r.host_return_deadline IS NOT NULL AND r.host_return_deadline > NOW()) AS \"hostAway\", CASE WHEN r.host_return_deadline > NOW() THEN GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (r.host_return_deadline - NOW()))))::int ELSE 0 END AS \"hostReturnSeconds\", u.display_name AS \"creatorName\", COUNT(p.guest_id) FILTER (WHERE (p.left_at IS NULL AND p.last_seen_at > NOW() - INTERVAL '60 seconds') OR p.seat_reserved_until > NOW())::int AS \"activeGuests\" FROM creator_live_rooms r JOIN users u ON u.id = r.creator_user_id LEFT JOIN creator_live_guest_participants p ON p.room_id = r.id WHERE r.status IN ('scheduled', 'live', 'paused') GROUP BY r.id, u.display_name ORDER BY r.started_at DESC NULLS LAST, r.created_at DESC LIMIT 100"
+    );
+    res.json({ success: true, rooms: result.rows });
+  } catch (error) {
+    console.error("Admin room monitor failed:", error.message);
+    res.status(503).json({ success: false, message: "پایش اتاق‌ها ممکن نشد." });
+  }
+});
+app.get("/api/admin/rooms/:roomId/events", authenticate, requireAdminPermission("rooms.monitor"), async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  try {
+    const result = await pool.query("SELECT e.id, e.event_type AS \"eventType\", e.event_data AS \"eventData\", e.created_at AS \"createdAt\", u.display_name AS \"actorName\" FROM creator_live_room_events e LEFT JOIN users u ON u.id = e.actor_user_id WHERE e.room_id = $1 ORDER BY e.created_at DESC LIMIT 100", [roomId]);
+    res.json({ success: true, events: result.rows });
+  } catch (error) {
+    console.error("Admin room events failed:", error.message);
+    res.status(503).json({ success: false, message: "گزارش رویدادهای اتاق دریافت نشد." });
+  }
+});
+app.get("/api/admin/audit/recent", authenticate, requireAdminPermission("audit.view"), async (req, res) => {
+  try {
+    const result = await pool.query("SELECT l.id, l.action_key AS \"actionKey\", l.target_type AS \"targetType\", l.target_id AS \"targetId\", l.outcome, l.reason, l.metadata, l.created_at AS \"createdAt\", u.display_name AS \"actorName\" FROM admin_audit_logs l LEFT JOIN admin_accounts a ON a.id = l.actor_admin_id LEFT JOIN users u ON u.id = a.user_id ORDER BY l.created_at DESC LIMIT 100");
+    res.json({ success: true, logs: result.rows });
+  } catch (error) {
+    console.error("Admin audit list failed:", error.message);
+    res.status(503).json({ success: false, message: "گزارش مدیریتی دریافت نشد." });
+  }
+});
+
 app.get("/api/admin/advertising/requests", authenticate, requireAdminPermission("ads.review"), async (req, res) => {
   const status = String(req.query.status || "");
   const allowedStatuses = new Set(["pending", "under_review", "approved", "rejected", "closed"]);
