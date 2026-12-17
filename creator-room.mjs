@@ -77,13 +77,18 @@ function renderAudioParticipants() {
   }
   for (const participant of people) {
     const card = document.createElement("div");
-    card.className = "audio-person";
+    const speaking = Array.isArray(room.activeSpeakers) && room.activeSpeakers.includes(participant);
+    card.className = "audio-person" + (speaking ? " is-speaking" : "");
     const avatar = document.createElement("div");
     avatar.className = "audio-avatar";
     avatar.textContent = "🎙️";
     const name = document.createElement("span");
+    name.className = "audio-person-name";
     name.textContent = participant.name || participant.identity || "شرکت‌کننده";
-    card.append(avatar, name);
+    const mic = document.createElement("span");
+    mic.className = "audio-mic-state";
+    mic.textContent = participant.isMicrophoneEnabled ? "میکروفون روشن" : "میکروفون خاموش";
+    card.append(avatar, name, mic);
     root.append(card);
   }
 }
@@ -174,6 +179,9 @@ async function connect() {
     room.on(RoomEvent.TrackSubscribed, (track) => attachTrack(track));
     room.on(RoomEvent.ParticipantConnected, updateRoomPresentation);
     room.on(RoomEvent.ParticipantDisconnected, updateRoomPresentation);
+    room.on(RoomEvent.ActiveSpeakersChanged, updateRoomPresentation);
+    room.on(RoomEvent.TrackMuted, updateRoomPresentation);
+    room.on(RoomEvent.TrackUnmuted, updateRoomPresentation);
     room.on(RoomEvent.Disconnected, () => {
       room = null;
       $("audioRoomPanel").hidden = true;
@@ -213,10 +221,12 @@ async function toggleMicrophone() {
       micTrack.stop();
       micTrack = null;
       status("میکروفون خاموش شد.");
+      updateRoomPresentation();
     } else {
       micTrack = await createLocalAudioTrack();
       await room.localParticipant.publishTrack(micTrack);
       status("میکروفون روشن شد.");
+      updateRoomPresentation();
     }
   } catch (error) {
     if (micTrack && !micTrack.isPublished) {
