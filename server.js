@@ -311,6 +311,56 @@ app.post("/api/creator/rooms/:roomId/end", authenticate, requireBlogger, creator
 });
 
 
+
+const hostPresenceLimit = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false });
+app.post("/api/creator/rooms/:roomId/heartbeat", authenticate, requireBlogger, hostPresenceLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(roomId)) {
+    return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  }
+  try {
+    const result = await pool.query(
+      `UPDATE creator_live_rooms
+       SET host_last_seen_at = NOW(),
+           host_disconnected_at = NULL,
+           host_return_deadline = NULL,
+           updated_at = NOW()
+       WHERE id = $1 AND creator_user_id = $2
+         AND status IN ('scheduled', 'live')
+         AND (host_return_deadline IS NULL OR host_return_deadline > NOW())
+       RETURNING id, status`,
+      [roomId, req.user.sub]
+    );
+    if (!result.rowCount) return res.status(409).json({ success: false, message: "مهلت بازگشت به پایان رسیده یا اتاق دیگر فعال نیست." });
+    res.json({ success: true, room: result.rows[0] });
+  } catch (error) {
+    console.error("Creator room heartbeat failed:", error.message);
+    res.status(503).json({ success: false, message: "ثبت حضور برگزارکننده ممکن نشد." });
+  }
+});
+app.post("/api/creator/rooms/:roomId/disconnect", authenticate, requireBlogger, hostPresenceLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(roomId)) {
+    return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  }
+  try {
+    const result = await pool.query(
+      `UPDATE creator_live_rooms
+       SET host_disconnected_at = COALESCE(host_disconnected_at, NOW()),
+           host_return_deadline = COALESCE(host_return_deadline, NOW() + INTERVAL '5 minutes'),
+           updated_at = NOW()
+       WHERE id = $1 AND creator_user_id = $2 AND status = 'live'
+       RETURNING host_return_deadline AS "hostReturnDeadline"`,
+      [roomId, req.user.sub]
+    );
+    if (!result.rowCount) return res.status(409).json({ success: false, message: "اتاق زنده‌ای برای ثبت خروج پیدا نشد." });
+    res.json({ success: true, message: "مهلت پنج‌دقیقه‌ای بازگشت ثبت شد.", ...result.rows[0] });
+  } catch (error) {
+    console.error("Creator room disconnect failed:", error.message);
+    res.status(503).json({ success: false, message: "ثبت خروج برگزارکننده ممکن نشد." });
+  }
+});
+
 const liveKitTokenLimit = rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false });
 app.post("/api/creator/rooms/:roomId/livekit-token", authenticate, requireBlogger, liveKitTokenLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
@@ -325,7 +375,7 @@ app.post("/api/creator/rooms/:roomId/livekit-token", authenticate, requireBlogge
   }
   try {
     const found = await pool.query(
-      "SELECT id, room_type, title, capacity, status FROM creator_live_rooms WHERE id = $1 AND creator_user_id = $2 LIMIT 1",
+      "SELECT id, room_type, title, capacity, status, host_return_deadline FROM creator_live_rooms WHERE id = $1 AND creator_user_id = $2 AND (host_return_deadline IS NULL OR host_return_deadline > NOW()) LIMIT 1",
       [roomId, req.user.sub]
     );
     const room = found.rows[0];
@@ -345,7 +395,7 @@ app.post("/api/creator/rooms/:roomId/livekit-token", authenticate, requireBlogge
       }
     }
     await pool.query(
-      "UPDATE creator_live_rooms SET status = 'live', started_at = COALESCE(started_at, NOW()), updated_at = NOW() WHERE id = $1 AND creator_user_id = $2 AND status IN ('scheduled', 'live')",
+      "UPDATE creator_live_rooms SET status = 'live', started_at = COALESCE(started_at, NOW()), host_last_seen_at = NOW(), host_disconnected_at = NULL, host_return_deadline = NULL, updated_at = NOW() WHERE id = $1 AND creator_user_id = $2 AND status IN ('scheduled', 'live')",
       [roomId, req.user.sub]
     );
     const access = new AccessToken(liveKitKey, liveKitSecret, {
@@ -389,13 +439,19 @@ app.get("/api/rooms/live", authenticate, requireGuest, guestRoomLimit, async (_r
     const result = await pool.query(
       `SELECT r.id, r.room_type AS "roomType", r.title, r.description,
               r.capacity, r.status, r.chat_enabled AS "chatEnabled",
-              r.created_at AS "createdAt",
+              r.created_at AS "createdAt", r.ended_at AS "endedAt",
+              r.host_disconnected_at AS "hostDisconnectedAt",
+              r.host_return_deadline AS "hostReturnDeadline",
+              (r.status = 'live' AND r.host_return_deadline IS NOT NULL AND r.host_return_deadline > NOW()) AS "hostAway",
+              (r.status = 'live' AND r.guest_entry_open = TRUE AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW())) AS "canJoin",
               u.display_name AS "creatorName"
        FROM creator_live_rooms r
        JOIN users u ON u.id = r.creator_user_id
-       WHERE r.status = 'live' AND r.guest_entry_open = TRUE
-       ORDER BY r.started_at DESC NULLS LAST, r.created_at DESC
-       LIMIT 50`
+       WHERE (r.status = 'live' AND r.guest_entry_open = TRUE)
+          OR (r.status IN ('ended', 'cancelled') AND r.ended_at > NOW() - INTERVAL '24 hours')
+       ORDER BY CASE WHEN r.status = 'live' THEN 0 ELSE 1 END,
+                r.started_at DESC NULLS LAST, r.ended_at DESC NULLS LAST
+       LIMIT 60`
     );
     res.json({ success: true, rooms: result.rows });
   } catch (error) {
@@ -607,6 +663,32 @@ app.use((error, _req, res, _next) => {
   console.error(error);
   res.status(500).json({ success: false, message: "خطای داخلی سرور رخ داد." });
 });
+
+
+async function processCreatorRoomDeadlines() {
+  try {
+    await pool.query(
+      `UPDATE creator_live_rooms
+       SET status = 'ended', ended_at = COALESCE(ended_at, NOW()),
+           guest_entry_open = FALSE, updated_at = NOW()
+       WHERE status = 'live' AND host_return_deadline IS NOT NULL
+         AND host_return_deadline <= NOW()`
+    );
+    await pool.query(
+      `UPDATE creator_live_rooms
+       SET host_disconnected_at = NOW(),
+           host_return_deadline = NOW() + INTERVAL '5 minutes',
+           updated_at = NOW()
+       WHERE status = 'live' AND host_return_deadline IS NULL
+         AND host_last_seen_at IS NOT NULL
+         AND host_last_seen_at < NOW() - INTERVAL '45 seconds'`
+    );
+  } catch (error) {
+    console.error("Creator room deadline processing failed:", error.message);
+  }
+}
+const creatorRoomDeadlineTimer = setInterval(processCreatorRoomDeadlines, 15000);
+creatorRoomDeadlineTimer.unref();
 
 const presenceCleanupTimer = setInterval(() => {
   pool.query("DELETE FROM virtual_yalda.presence_sessions WHERE last_seen < NOW() - INTERVAL '1 day'")
