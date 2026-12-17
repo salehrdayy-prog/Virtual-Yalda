@@ -366,8 +366,7 @@ async function leave() {
     chatTimer = null;
     clearInterval(hostHeartbeatTimer);
     hostHeartbeatTimer = null;
-    clearInterval(hostHeartbeatTimer);
-    hostHeartbeatTimer = null;
+    $("roomChatPanel").hidden = true;
     $("liveStage").replaceChildren(
       Object.assign(document.createElement("p"), {
         className: "live-note",
