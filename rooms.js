@@ -52,6 +52,12 @@ function makeCard(room){
     card.append(rating);
    }
   }
+ }else if(room.isAssistant){
+  const button=document.createElement("button");button.className="join-room";
+  button.textContent=room.canAssistantJoin?"ورود به‌عنوان مدیر کمکی":"مجوز ورود مدیر کمکی فعال نیست";
+  button.disabled=!room.canAssistantJoin;
+  button.addEventListener("click",()=>location.href="assistant-room.html?room="+encodeURIComponent(room.id));
+  card.append(button);
  }else{
   const button=document.createElement("button");button.className="join-room";
   button.textContent=room.hostAway?"ورود موقتاً غیرفعال است":"ورود به اتاق";
