@@ -22,7 +22,7 @@ function render(profileData,comments){
  (Array.isArray(profile.interests)?profile.interests:[]).forEach(item=>{const span=document.createElement("span");span.className="profile-interest";span.textContent=item;interests.append(span)});
  const list=$("profileCommentList");list.replaceChildren();
  (comments||[]).forEach(item=>{const article=document.createElement("article");article.className="profile-comment";const name=document.createElement("strong");name.textContent=item.displayName||"کاربر";const body=document.createElement("p");body.textContent=item.body||"";article.append(name,body);list.append(article)});
- if(profile.isPrivate){$("publicProfileActions").hidden=true;$("profileCommentForm").hidden=true;$("publicBiography").textContent="این پروفایل خصوصی است.";$("publicInterests").replaceChildren()}
+ if(profile.isPrivate&&!profile.isOwner){$("publicProfileActions").hidden=true;$("profileCommentForm").hidden=true;$("publicBiography").textContent="این پروفایل خصوصی است.";$("publicInterests").replaceChildren()}
  else{
   $("profileCommentForm").hidden=!profile.commentsEnabled;
   $("favoriteProfile").textContent="افزودن به علاقه‌مندی‌ها";
