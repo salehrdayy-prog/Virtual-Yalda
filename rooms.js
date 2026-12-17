@@ -1,6 +1,6 @@
 (() => {
 "use strict";
-const API=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\\/+$/,"");
+const API=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\/+$/,"");
 const token=()=>localStorage.getItem("virtual_yalda_token")||"";
 const $=id=>document.getElementById(id);
 const type=new URLSearchParams(location.search).get("type")==="audio"?"audio":"video";
