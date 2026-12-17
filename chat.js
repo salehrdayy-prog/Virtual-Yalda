@@ -56,7 +56,7 @@
   }
   document.addEventListener("DOMContentLoaded",()=>{
     const activeUser=user();
-    if(!token()||!activeUser){returnToEntry();return;}
+    if(!token()||!activeUser||!activeUser.id||!activeUser.username){returnToEntry();return;}
     $("chatUserName").textContent=activeUser.displayName||"مهمان";
     $("chatForm").addEventListener("submit",async event=>{
       event.preventDefault();
