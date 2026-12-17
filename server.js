@@ -345,6 +345,44 @@ app.post("/api/advertising/requests", authenticate, rateLimit({ windowMs: 60 * 6
   }
 });
 
+
+app.get("/api/notifications", authenticate, async (req, res) => {
+  const userId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
+  if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای دیدن اعلان‌ها باید با حساب ثبت‌نام‌شده وارد شوی." });
+  try {
+    const result = await pool.query("SELECT id, category, title, body, importance, action_url AS \"actionUrl\", read_at AS \"readAt\", created_at AS \"createdAt\" FROM app_notifications WHERE user_id = $1 AND archived_at IS NULL ORDER BY created_at DESC LIMIT 100", [userId]);
+    res.json({ success: true, notifications: result.rows, unreadCount: result.rows.filter(item => !item.readAt).length });
+  } catch (error) {
+    console.error("Notifications read failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت اعلان‌ها ممکن نشد." });
+  }
+});
+app.post("/api/notifications/:notificationId/read", authenticate, async (req, res) => {
+  const userId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
+  const notificationId = String(req.params.notificationId || "");
+  if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای مدیریت اعلان‌ها باید وارد شوی." });
+  if (!/^\d+$/.test(notificationId)) return res.status(400).json({ success: false, message: "شناسه اعلان معتبر نیست." });
+  try {
+    const result = await pool.query("UPDATE app_notifications SET read_at = COALESCE(read_at, NOW()) WHERE id = $1 AND user_id = $2 RETURNING id", [notificationId, userId]);
+    if (!result.rowCount) return res.status(404).json({ success: false, message: "اعلان پیدا نشد." });
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Notification mark read failed:", error.message);
+    res.status(503).json({ success: false, message: "به‌روزرسانی اعلان ممکن نشد." });
+  }
+});
+app.post("/api/notifications/read-all", authenticate, async (req, res) => {
+  const userId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
+  if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای مدیریت اعلان‌ها باید وارد شوی." });
+  try {
+    const result = await pool.query("UPDATE app_notifications SET read_at = NOW() WHERE user_id = $1 AND read_at IS NULL AND archived_at IS NULL", [userId]);
+    res.json({ success: true, updated: result.rowCount });
+  } catch (error) {
+    console.error("Notification read-all failed:", error.message);
+    res.status(503).json({ success: false, message: "علامت‌گذاری اعلان‌ها ممکن نشد." });
+  }
+});
+
 app.get("/api/me", authenticate, (req, res) => {
   res.json({
     success: true,
