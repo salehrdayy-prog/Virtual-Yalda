@@ -346,6 +346,8 @@ app.post("/api/advertising/requests", authenticate, rateLimit({ windowMs: 60 * 6
 });
 
 
+const profileWriteLimit = rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false });
+const profileReadLimit = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false });
 app.get("/api/profile/me", authenticate, async (req, res) => {
   const userId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
   if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای ویرایش پروفایل باید با حساب ثبت‌نام‌شده وارد شوی." });
