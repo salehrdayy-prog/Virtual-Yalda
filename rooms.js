@@ -2,6 +2,7 @@
 "use strict";
 const API=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\/+$/,"");
 const token=()=>localStorage.getItem("virtual_yalda_token")||"";
+function hasAccount(){try{const u=JSON.parse(localStorage.getItem("virtual_yalda_user")||"null");return Boolean(u&&u.id&&u.username&&u.role==="guest")}catch{return false}}
 const $=id=>document.getElementById(id);
 const type=new URLSearchParams(location.search).get("type")==="audio"?"audio":"video";
 let refreshTimer=null,countdownTimer=null,loading=false;
@@ -40,7 +41,7 @@ function makeCard(room){
 }
 async function load(){
  if(loading)return;loading=true;
- if(!token()){location.replace("index.html");return}
+ if(!token()||!hasAccount()){location.replace("index.html");return}
  if(!API){status("نشانی سرور تنظیم نشده است.");loading=false;return}
  $("roomsTitle").textContent=type==="audio"?"اتاق‌های صوتی":"اتاق‌های تصویری";
  $("audioTab").classList.toggle("active",type==="audio");$("videoTab").classList.toggle("active",type==="video");
