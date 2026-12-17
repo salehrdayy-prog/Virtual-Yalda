@@ -490,12 +490,12 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
     }
     joinStage = "check_existing_guest";
     const existing = await client.query(
-      "SELECT id FROM creator_live_guest_participants WHERE room_id = $1 AND guest_id = $2 AND left_at IS NULL",
+      "SELECT id FROM creator_live_guest_participants WHERE room_id = $1 AND guest_id = $2 AND (left_at IS NULL OR seat_reserved_until > NOW())",
       [roomId, req.user.sub]
     );
     joinStage = "check_room_capacity";
     const count = await client.query(
-      "SELECT COUNT(*)::int AS count FROM creator_live_guest_participants WHERE room_id = $1 AND left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds'",
+      "SELECT COUNT(*)::int AS count FROM creator_live_guest_participants WHERE room_id = $1 AND ((left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds') OR seat_reserved_until > NOW())",
       [roomId]
     );
     if (!existing.rowCount && count.rows[0].count >= room.capacity) {
@@ -507,7 +507,7 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
       `INSERT INTO creator_live_guest_participants (room_id, guest_id, display_name, joined_at, last_seen_at, left_at)
        VALUES ($1, $2, $3, NOW(), NOW(), NULL)
        ON CONFLICT (room_id, guest_id) DO UPDATE
-       SET display_name = EXCLUDED.display_name, last_seen_at = NOW(), left_at = NULL`,
+       SET display_name = EXCLUDED.display_name, last_seen_at = NOW(), left_at = NULL, seat_reserved_until = NULL`,
       [roomId, req.user.sub, cleanDisplayName(req.user.displayName)]
     );
     joinStage = "commit_guest_participant";
@@ -568,7 +568,7 @@ app.post("/api/rooms/:roomId/heartbeat", authenticate, requireGuest, guestRoomLi
 app.post("/api/rooms/:roomId/leave", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   try {
     await pool.query(
-      "UPDATE creator_live_guest_participants SET left_at = NOW(), last_seen_at = NOW() WHERE room_id = $1 AND guest_id = $2 AND left_at IS NULL",
+      "UPDATE creator_live_guest_participants SET left_at = NOW(), last_seen_at = NOW(), seat_reserved_until = NOW() + INTERVAL '60 seconds' WHERE room_id = $1 AND guest_id = $2 AND left_at IS NULL",
       [req.params.roomId, req.user.sub]
     );
     res.json({ success: true, message: "از اتاق خارج شدی." });
