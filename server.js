@@ -1084,6 +1084,70 @@ app.post("/api/assistant/rooms/:roomId/livekit-token", authenticate, requireGues
     res.status(503).json({ success: false, message: "ورود مدیر کمکی به اتاق ممکن نشد." });
   }
 });
+
+app.get("/api/assistant/rooms/:roomId/participants", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  try {
+    const access = await pool.query("SELECT a.id FROM creator_live_room_assistants a JOIN creator_live_rooms r ON r.id = a.room_id WHERE a.room_id = $1 AND a.assistant_user_id = $2 AND r.status = 'live' AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW()) LIMIT 1", [roomId, req.user.accountId]);
+    if (!access.rowCount) return res.status(403).json({ success: false, message: "دسترسی مدیر کمکی به این اتاق فعال نیست." });
+    const result = await pool.query("SELECT DISTINCT ON (p.account_id) p.account_id AS \"accountId\", u.username, u.display_name AS \"displayName\", rp.microphone_allowed AS \"microphoneAllowed\", rp.camera_allowed AS \"cameraAllowed\", rp.stage_status AS \"stageStatus\" FROM creator_live_guest_participants p JOIN users u ON u.id = p.account_id LEFT JOIN creator_live_room_participants rp ON rp.room_id = p.room_id AND rp.user_id = p.account_id WHERE p.room_id = $1 AND p.account_id IS NOT NULL AND p.left_at IS NULL AND p.last_seen_at > NOW() - INTERVAL '60 seconds' ORDER BY p.account_id, p.last_seen_at DESC", [roomId]);
+    res.json({ success: true, participants: result.rows });
+  } catch (error) {
+    console.error("Assistant participants list failed:", error.message);
+    res.status(503).json({ success: false, message: "فهرست مهمان‌ها دریافت نشد." });
+  }
+});
+app.post("/api/assistant/rooms/:roomId/participants/:accountId/mute", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  const targetId = String(req.params.accountId || "");
+  if (!validRoomId(roomId) || !/^\d+$/.test(targetId)) return res.status(400).json({ success: false, message: "شناسه اتاق یا مهمان معتبر نیست." });
+  if (targetId === String(req.user.accountId)) return res.status(400).json({ success: false, message: "نمی‌توانی میکروفون خودت را از پنل مهمان محدود کنی." });
+  try {
+    const access = await pool.query("SELECT r.room_type, a.can_mute_guests, a.can_manage_during_host_absence FROM creator_live_rooms r JOIN creator_live_room_assistants a ON a.room_id = r.id WHERE r.id = $1 AND a.assistant_user_id = $2 AND r.status = 'live' AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW()) AND (r.host_return_deadline IS NULL OR a.can_manage_during_host_absence = TRUE) LIMIT 1", [roomId, req.user.accountId]);
+    if (!access.rowCount || !access.rows[0].can_mute_guests) return res.status(403).json({ success: false, message: "اجازه محدودکردن میکروفون مهمان‌ها برایت فعال نیست." });
+    const sessions = await pool.query("SELECT guest_id FROM creator_live_guest_participants WHERE room_id = $1 AND account_id = $2 AND left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds'", [roomId, targetId]);
+    if (!sessions.rowCount) return res.status(404).json({ success: false, message: "مهمان در حال حاضر در اتاق نیست." });
+    const { RoomServiceClient, TrackSource } = await import("livekit-server-sdk");
+    const service = new RoomServiceClient(String(process.env.LIVEKIT_URL), String(process.env.LIVEKIT_API_KEY), String(process.env.LIVEKIT_API_SECRET));
+    const sources = access.rows[0].room_type === "audio" ? [] : [TrackSource.CAMERA];
+    for (const session of sessions.rows) {
+      await service.updateParticipant("vy_" + roomId.replace(/-/g, ""), "guest_" + session.guest_id, { permission: { canPublish: sources.length > 0, canSubscribe: true, canPublishData: true, canPublishSources: sources } });
+    }
+    await pool.query("UPDATE creator_live_room_participants SET microphone_allowed = FALSE, microphone_enabled = FALSE, stage_status = 'audience' WHERE room_id = $1 AND user_id = $2", [roomId, targetId]);
+    await pool.query("INSERT INTO creator_live_room_events (room_id, actor_user_id, event_type, event_data) VALUES ($1, $2, 'assistant_guest_muted', $3::jsonb)", [roomId, req.user.accountId, JSON.stringify({ guestUserId: targetId })]);
+    res.json({ success: true, message: "میکروفون مهمان محدود شد." });
+  } catch (error) {
+    console.error("Assistant guest mute failed:", error.message);
+    res.status(503).json({ success: false, message: "محدودکردن میکروفون مهمان ممکن نشد." });
+  }
+});
+app.post("/api/assistant/rooms/:roomId/participants/:accountId/invite", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  const targetId = String(req.params.accountId || "");
+  if (!validRoomId(roomId) || !/^\d+$/.test(targetId)) return res.status(400).json({ success: false, message: "شناسه اتاق یا مهمان معتبر نیست." });
+  if (targetId === String(req.user.accountId)) return res.status(400).json({ success: false, message: "نمی‌توانی خودت را دعوت کنی." });
+  try {
+    const access = await pool.query("SELECT r.room_type, a.can_invite_to_stage FROM creator_live_rooms r JOIN creator_live_room_assistants a ON a.room_id = r.id WHERE r.id = $1 AND a.assistant_user_id = $2 AND r.status = 'live' AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW()) AND (r.host_return_deadline IS NULL OR a.can_manage_during_host_absence = TRUE) LIMIT 1", [roomId, req.user.accountId]);
+    if (!access.rowCount || !access.rows[0].can_invite_to_stage) return res.status(403).json({ success: false, message: "اجازه دعوت مهمان به جایگاه صحبت برایت فعال نیست." });
+    const sessions = await pool.query("SELECT guest_id FROM creator_live_guest_participants WHERE room_id = $1 AND account_id = $2 AND left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds'", [roomId, targetId]);
+    if (!sessions.rowCount) return res.status(404).json({ success: false, message: "مهمان در حال حاضر در اتاق نیست." });
+    const { RoomServiceClient, TrackSource } = await import("livekit-server-sdk");
+    const service = new RoomServiceClient(String(process.env.LIVEKIT_URL), String(process.env.LIVEKIT_API_KEY), String(process.env.LIVEKIT_API_SECRET));
+    const sources = access.rows[0].room_type === "audio" ? [TrackSource.MICROPHONE] : [TrackSource.MICROPHONE, TrackSource.CAMERA];
+    for (const session of sessions.rows) {
+      await service.updateParticipant("vy_" + roomId.replace(/-/g, ""), "guest_" + session.guest_id, { permission: { canPublish: true, canSubscribe: true, canPublishData: true, canPublishSources: sources } });
+    }
+    await pool.query("UPDATE creator_live_room_participants SET microphone_allowed = TRUE, stage_status = 'invited' WHERE room_id = $1 AND user_id = $2", [roomId, targetId]);
+    await pool.query("UPDATE creator_live_stage_requests SET status = 'accepted', handled_at = NOW(), handled_by = $2 WHERE room_id = $1 AND user_id = $3 AND status = 'pending'", [roomId, req.user.accountId, targetId]);
+    await pool.query("INSERT INTO creator_live_room_events (room_id, actor_user_id, event_type, event_data) VALUES ($1, $2, 'assistant_guest_invited', $3::jsonb)", [roomId, req.user.accountId, JSON.stringify({ guestUserId: targetId })]);
+    res.json({ success: true, message: "مهمان به جایگاه صحبت دعوت شد." });
+  } catch (error) {
+    console.error("Assistant guest invite failed:", error.message);
+    res.status(503).json({ success: false, message: "دعوت مهمان به صحبت ممکن نشد." });
+  }
+});
+
 app.post("/api/assistant/rooms/:roomId/heartbeat", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
   if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
