@@ -331,7 +331,7 @@ app.post("/api/creator/rooms/:roomId/livekit-token", authenticate, requireBlogge
     const room = found.rows[0];
     if (!room) return res.status(404).json({ success: false, message: "اتاق متعلق به این حساب پیدا نشد." });
     if (!["scheduled", "live"].includes(room.status)) return res.status(409).json({ success: false, message: "این اتاق فعال نیست." });
-    const { AccessToken, RoomServiceClient } = await import("livekit-server-sdk");
+    const { AccessToken, RoomServiceClient, TrackSource } = await import("livekit-server-sdk");
     const roomName = "vy_" + String(room.id).replace(/-/g, "");
     const liveKitApiUrl = liveKitUrl.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:");
     const roomService = new RoomServiceClient(liveKitApiUrl, liveKitKey, liveKitSecret);
@@ -358,6 +358,9 @@ app.post("/api/creator/rooms/:roomId/livekit-token", authenticate, requireBlogge
       room: roomName,
       canPublish: true,
       canSubscribe: true,
+      canPublishSources: room.room_type === "audio"
+        ? [TrackSource.MICROPHONE]
+        : [TrackSource.MICROPHONE, TrackSource.CAMERA],
       canPublishData: true
     });
     const token = await access.toJwt();
@@ -466,7 +469,9 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
       room: "vy_" + String(room.id).replace(/-/g, ""),
       canPublish: true,
       canSubscribe: true,
-      canPublishSources: [TrackSource.MICROPHONE, TrackSource.CAMERA],
+      canPublishSources: room.room_type === "audio"
+        ? [TrackSource.MICROPHONE]
+        : [TrackSource.MICROPHONE, TrackSource.CAMERA],
       canPublishData: true
     });
     joinStage = "sign_guest_token";
