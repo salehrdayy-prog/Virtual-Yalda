@@ -186,7 +186,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const existingUser = storedUser();
   const existingToken = localStorage.getItem(TOKEN_KEY);
   if (existingUser && existingToken) {
-    window.location.replace(new URL("dashboard.html", window.location.href).href);
+    const destination = existingUser.role === "blogger" ? "creator-dashboard.html" : "dashboard.html";
+    window.location.replace(new URL(destination, window.location.href).href);
     return;
   }
   startPresence();
