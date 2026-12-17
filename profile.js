@@ -13,6 +13,7 @@ async function request(path,method="GET",body){
 }
 function fill(profile){
  $("profileUsername").value=profile.username||"";
+ $("openPublicProfile").href="public-profile.html?user="+encodeURIComponent(profile.username||"");
  $("profileDisplayName").value=profile.displayName||"";
  $("profileBiography").value=profile.biography||"";
  $("profileInterests").value=Array.isArray(profile.interests)?profile.interests.join("، "):"";
