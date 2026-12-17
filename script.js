@@ -106,7 +106,12 @@ function setGuestAuthMode(mode) {
 }
 function openNameEntry(role = "guest") {
   selectedRole = role;
-  $("authTitle").textContent = currentLanguage === "fa" ? "ورود به عنوان مهمان" : "Join as a guest";
+  $("authTitle").textContent = role === "advertiser"
+    ? "ورود برای ثبت درخواست تبلیغ"
+    : (currentLanguage === "fa" ? "ورود به عنوان مهمان" : "Join as a guest");
+  $("authDescription").textContent = role === "advertiser"
+    ? "با حساب مهمان خود وارد شو یا حساب جدید بساز؛ همان نام کاربری برای مهمان و تبلیغ‌کننده استفاده می‌شود."
+    : "برای ورود مهمان، حساب کاربری بساز یا وارد حساب قبلی‌ات شو.";
   $("authOverlay").hidden = false;
   $("authMessage").textContent = "";
   $("usernameInput").value = storedUser()?.username || "";
@@ -123,9 +128,12 @@ function closeNameEntry() {
 const API_BASE = String(window.VIRTUAL_YALDA_API_BASE || "").replace(/\/+$/, "");
 
 async function api(path, body) {
+  const headers = { "Content-Type": "application/json" };
+  const activeToken = localStorage.getItem(TOKEN_KEY);
+  if (activeToken) headers.Authorization = "Bearer " + activeToken;
   const response = await fetch(`${API_BASE}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify(body)
   });
   const data = await response.json().catch(() => ({}));
@@ -145,6 +153,11 @@ async function submitGuestAccount() {
   const data = await api(endpoint, payload);
   saveSession(data);
   closeNameEntry();
+  if (selectedRole === "advertiser") {
+    $("advertiserOverlay").hidden = false;
+    $("advertiserMessage").textContent = "نام برند و اطلاعات تبلیغ را وارد کن.";
+    return;
+  }
   window.location.assign(new URL("dashboard.html", window.location.href).href);
 }
 
@@ -160,7 +173,15 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   $("guestEnter").addEventListener("click", () => openNameEntry("guest"));
   $("bloggerEnter").addEventListener("click", () => { window.location.href = new URL("blogger.html", window.location.href).href; });
-  $("advertiserEnter").addEventListener("click", () => { $("advertiserOverlay").hidden = false; $("advertiserMessage").textContent = ""; });
+  $("advertiserEnter").addEventListener("click", () => {
+    const user = storedUser();
+    if (user && user.id && user.username && user.role === "guest") {
+      $("advertiserOverlay").hidden = false;
+      $("advertiserMessage").textContent = "";
+    } else {
+      openNameEntry("advertiser");
+    }
+  });
   $("advertiserClose").addEventListener("click", () => { $("advertiserOverlay").hidden = true; });
   $("advertiserOverlay").addEventListener("click", event => { if (event.target === $("advertiserOverlay")) $("advertiserOverlay").hidden = true; });
   $("advertiserForm").addEventListener("submit", async event => {
@@ -169,9 +190,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const submit = form.querySelector("button[type=submit]");
     const values = Object.fromEntries(new FormData(form).entries());
     $("advertiserMessage").textContent = ""; submit.disabled = true;
-    try { const result = await api("/api/advertising/requests", values); $("advertiserMessage").textContent = result.message; form.reset(); }
-    catch (error) { $("advertiserMessage").textContent = error.message; }
-    finally { submit.disabled = false; }
+    try {
+      await api("/api/auth/advertiser/activate", { brandName: values.brandName });
+      const result = await api("/api/advertising/requests", values);
+      $("advertiserMessage").textContent = result.message;
+      form.reset();
+    } catch (error) {
+      $("advertiserMessage").textContent = error.message;
+    } finally {
+      submit.disabled = false;
+    }
   });
   $("authClose").addEventListener("click", closeNameEntry);
   $("authOverlay").addEventListener("click", event => {
