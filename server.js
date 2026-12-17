@@ -480,7 +480,7 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
     await client.query("BEGIN");
     joinStage = "find_room";
     const found = await client.query(
-      "SELECT id, room_type, title, capacity, status, guest_entry_open FROM creator_live_rooms WHERE id = $1 FOR UPDATE",
+      "SELECT id, room_type, title, capacity, status, guest_entry_open FROM creator_live_rooms WHERE id = $1 AND (host_return_deadline IS NULL OR host_return_deadline > NOW()) FOR UPDATE",
       [roomId]
     );
     const room = found.rows[0];
