@@ -14,6 +14,9 @@ const JWT_SECRET = process.env.JWT_SECRET;
 const DATABASE_URL = process.env.DATABASE_URL;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || `http://localhost:${PORT}`;
 const TOKEN_TTL = "24h";
+function liveKitHttpUrl() {
+  return String(process.env.LIVEKIT_URL || "").trim().replace(/^wss:/i, "https:").replace(/^ws:/i, "http:");
+}
 
 if (!JWT_SECRET || JWT_SECRET.length < 32) {
   console.error("JWT_SECRET must be set to a random value of at least 32 characters.");
@@ -790,7 +793,7 @@ app.post("/api/creator/rooms/:roomId/end", authenticate, requireBlogger, creator
     );
     if (process.env.LIVEKIT_URL && process.env.LIVEKIT_API_KEY && process.env.LIVEKIT_API_SECRET) {
       const { RoomServiceClient } = await import("livekit-server-sdk");
-      const service = new RoomServiceClient(process.env.LIVEKIT_URL, process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET);
+      const service = new RoomServiceClient(liveKitHttpUrl(), process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET);
       await service.deleteRoom("vy_" + roomId.replace(/-/g, "")).catch(error => console.error("Ended LiveKit room cleanup failed:", error.message));
     }
     res.json({ success: true, message: "اتاق پایان یافت.", room: result.rows[0] });
@@ -1109,7 +1112,7 @@ app.post("/api/assistant/rooms/:roomId/participants/:accountId/mute", authentica
     const sessions = await pool.query("SELECT guest_id FROM creator_live_guest_participants WHERE room_id = $1 AND account_id = $2 AND left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds'", [roomId, targetId]);
     if (!sessions.rowCount) return res.status(404).json({ success: false, message: "مهمان در حال حاضر در اتاق نیست." });
     const { RoomServiceClient, TrackSource } = await import("livekit-server-sdk");
-    const service = new RoomServiceClient(String(process.env.LIVEKIT_URL), String(process.env.LIVEKIT_API_KEY), String(process.env.LIVEKIT_API_SECRET));
+    const service = new RoomServiceClient(liveKitHttpUrl(), String(process.env.LIVEKIT_API_KEY), String(process.env.LIVEKIT_API_SECRET));
     const sources = access.rows[0].room_type === "audio" ? [] : [TrackSource.CAMERA];
     for (const session of sessions.rows) {
       await service.updateParticipant("vy_" + roomId.replace(/-/g, ""), "guest_" + session.guest_id, { permission: { canPublish: sources.length > 0, canSubscribe: true, canPublishData: true, canPublishSources: sources } });
@@ -1133,7 +1136,7 @@ app.post("/api/assistant/rooms/:roomId/participants/:accountId/invite", authenti
     const sessions = await pool.query("SELECT guest_id FROM creator_live_guest_participants WHERE room_id = $1 AND account_id = $2 AND left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds'", [roomId, targetId]);
     if (!sessions.rowCount) return res.status(404).json({ success: false, message: "مهمان در حال حاضر در اتاق نیست." });
     const { RoomServiceClient, TrackSource } = await import("livekit-server-sdk");
-    const service = new RoomServiceClient(String(process.env.LIVEKIT_URL), String(process.env.LIVEKIT_API_KEY), String(process.env.LIVEKIT_API_SECRET));
+    const service = new RoomServiceClient(liveKitHttpUrl(), String(process.env.LIVEKIT_API_KEY), String(process.env.LIVEKIT_API_SECRET));
     const sources = access.rows[0].room_type === "audio" ? [TrackSource.MICROPHONE] : [TrackSource.MICROPHONE, TrackSource.CAMERA];
     for (const session of sessions.rows) {
       await service.updateParticipant("vy_" + roomId.replace(/-/g, ""), "guest_" + session.guest_id, { permission: { canPublish: true, canSubscribe: true, canPublishData: true, canPublishSources: sources } });
@@ -1366,7 +1369,7 @@ app.post("/api/creator/rooms/:roomId/stage-requests/:requestId/decision", authen
       await pool.query("UPDATE creator_live_room_participants SET stage_status = 'invited', microphone_allowed = TRUE WHERE room_id = $1 AND user_id = $2", [roomId, request.rows[0].user_id]);
       if (guest.rowCount) {
         const { RoomServiceClient, TrackSource } = await import("livekit-server-sdk");
-        const service = new RoomServiceClient(String(process.env.LIVEKIT_URL), String(process.env.LIVEKIT_API_KEY), String(process.env.LIVEKIT_API_SECRET));
+        const service = new RoomServiceClient(liveKitHttpUrl(), String(process.env.LIVEKIT_API_KEY), String(process.env.LIVEKIT_API_SECRET));
         const sources = room.rows[0].room_type === "audio" ? [TrackSource.MICROPHONE] : [TrackSource.MICROPHONE, TrackSource.CAMERA];
         for (const session of guest.rows) {
           await service.updateParticipant("vy_" + roomId.replace(/-/g, ""), "guest_" + session.guest_id, { permission: { canPublish: true, canSubscribe: true, canPublishData: true, canPublishSources: sources } }).catch(error => {
@@ -1710,7 +1713,7 @@ async function processCreatorRoomDeadlines() {
     );
     if (expired.rowCount && process.env.LIVEKIT_URL && process.env.LIVEKIT_API_KEY && process.env.LIVEKIT_API_SECRET) {
       const { RoomServiceClient } = await import("livekit-server-sdk");
-      const service = new RoomServiceClient(process.env.LIVEKIT_URL, process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET);
+      const service = new RoomServiceClient(liveKitHttpUrl(), process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET);
       for (const row of expired.rows) {
         await service.deleteRoom("vy_" + String(row.id).replace(/-/g, "")).catch(error => {
           console.error("Expired LiveKit room cleanup failed:", row.id, error.message);
