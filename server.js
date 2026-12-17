@@ -450,8 +450,9 @@ app.post("/api/profiles/:username/favorite", authenticate, profileWriteLimit, as
   const username = String(req.params.username || "").trim();
   if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای علاقه‌مندی‌ها باید وارد حساب شوی." });
   try {
-    const target = await pool.query("SELECT u.id FROM users u JOIN user_profiles p ON p.user_id = u.id WHERE LOWER(u.username) = LOWER($1) AND p.profile_visible = TRUE AND p.is_hidden = FALSE LIMIT 1", [username.startsWith("@") ? username : "@" + username]);
+    const target = await pool.query("SELECT u.id, p.is_private FROM users u JOIN user_profiles p ON p.user_id = u.id WHERE LOWER(u.username) = LOWER($1) AND p.profile_visible = TRUE AND p.is_hidden = FALSE LIMIT 1", [username.startsWith("@") ? username : "@" + username]);
     if (!target.rowCount) return res.status(404).json({ success: false, message: "پروفایل پیدا نشد." });
+    if (target.rows[0].is_private) return res.status(403).json({ success: false, message: "این پروفایل خصوصی است." });
     if (String(target.rows[0].id) === userId) return res.status(400).json({ success: false, message: "نمی‌توانی پروفایل خودت را به علاقه‌مندی‌ها اضافه کنی." });
     const removed = await pool.query("DELETE FROM profile_favorites WHERE user_id = $1 AND target_user_id = $2 RETURNING id", [userId, target.rows[0].id]);
     const isFavorite = !removed.rowCount;
