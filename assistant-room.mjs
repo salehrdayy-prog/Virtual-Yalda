@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const API=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\/+$/,"");
 const token=()=>localStorage.getItem("virtual_yalda_token")||"";
 const roomId=new URLSearchParams(location.search).get("room")||"";
-let room=null,mic=null,canSpeak=false,canManageSpeechRequests=false,heartbeatTimer=null,stageQueueTimer=null,connected=false;
+let room=null,mic=null,canSpeak=false,canManageSpeechRequests=false,canRestrictChat=false,chatEnabled=true,heartbeatTimer=null,stageQueueTimer=null,connected=false;
 function status(message){$("assistantRoomStatus").textContent=message}
 function validAccount(){try{const u=JSON.parse(localStorage.getItem("virtual_yalda_user")||"null");return Boolean(u&&u.id&&u.username&&u.role==="guest")}catch{return false}}
 async function post(path,body={}){
@@ -11,6 +11,27 @@ async function post(path,body={}){
  const data=await response.json().catch(()=>({}));
  if(!response.ok||!data.success)throw new Error(data.message||"درخواست انجام نشد.");
  return data;
+}
+
+
+function updateChatControl(){
+ if(!canRestrictChat)return;
+ $("assistantChatControl").hidden=false;
+ $("assistantChatToggle").textContent=chatEnabled?"بستن چت مهمان‌ها":"بازکردن چت مهمان‌ها";
+ $("assistantChatNotice").disabled=chatEnabled===false;
+}
+async function toggleGuestChat(){
+ const enabled=!chatEnabled;
+ const notice=$("assistantChatNotice").value.trim();
+ if(!enabled&&notice.length<5){$("assistantChatStatus").textContent="برای بستن چت، پیام اطلاع‌رسانی حداقل ۵ نویسه‌ای بنویس.";return}
+ const button=$("assistantChatToggle");button.disabled=true;
+ try{
+  const data=await post("/api/creator/rooms/"+encodeURIComponent(roomId)+"/chat-settings",{enabled,notice});
+  chatEnabled=Boolean(data.chatEnabled);
+  $("assistantChatStatus").textContent=chatEnabled?"چت مهمان‌ها فعال شد.":(data.pausedMessage||"چت مهمان‌ها بسته شد.");
+  updateChatControl();
+ }catch(error){$("assistantChatStatus").textContent=error.message||"تغییر وضعیت چت ممکن نشد."}
+ finally{button.disabled=false}
 }
 
 async function loadStageRequests(){
@@ -76,7 +97,7 @@ async function connect(){
  status("در حال بررسی دسترسی مدیر کمکی...");
  try{
   const data=await post("/api/assistant/rooms/"+encodeURIComponent(roomId)+"/livekit-token");
-  canSpeak=Boolean(data.permissions&&data.permissions.canSpeak);canManageSpeechRequests=Boolean(data.permissions&&data.permissions.canManageSpeechRequests);
+  canSpeak=Boolean(data.permissions&&data.permissions.canSpeak);canManageSpeechRequests=Boolean(data.permissions&&data.permissions.canManageSpeechRequests);canRestrictChat=Boolean(data.permissions&&data.permissions.canRestrictChat);chatEnabled=Boolean(data.room.chatEnabled);
   $("assistantRoomTitle").textContent=data.room.title;
   $("assistantRoomMeta").textContent=(data.room.roomType==="audio"?"اتاق صوتی":"اتاق تصویری")+" · مدیر کمکی · ظرفیت "+data.room.capacity;
   if(!canSpeak)status("دسترسی شنونده داری؛ اجازه انتشار میکروفون برایت فعال نیست.");
@@ -93,7 +114,7 @@ async function connect(){
   });
   status("در حال اتصال به اتاق...");
   await room.connect(data.serverUrl,data.token);
-  connected=true;renderPeople();await heartbeat();heartbeatTimer=setInterval(heartbeat,20000);if(canManageSpeechRequests){await loadStageRequests();stageQueueTimer=setInterval(loadStageRequests,5000)}
+  connected=true;renderPeople();await heartbeat();heartbeatTimer=setInterval(heartbeat,20000);updateChatControl();if(canManageSpeechRequests){await loadStageRequests();stageQueueTimer=setInterval(loadStageRequests,5000)}
   $("assistantLeaveButton").disabled=false;
   status(canSpeak?"وارد اتاق شدی. میکروفون به‌صورت پیش‌فرض خاموش است.":"وارد اتاق شدی و فقط دسترسی شنیدن داری.");
   updateButtons();
@@ -117,6 +138,7 @@ async function leave(){
  connected=false;updateButtons();status("از اتاق خارج شدی.");
 }
 $("assistantMicButton").addEventListener("click",toggleMic);
+$("assistantChatToggle").addEventListener("click",toggleGuestChat);
 $("assistantLeaveButton").addEventListener("click",leave);
 window.addEventListener("pagehide",()=>{if(connected){fetch(API+"/api/assistant/rooms/"+encodeURIComponent(roomId)+"/leave",{method:"POST",keepalive:true,headers:{Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:"{}"}).catch(()=>{})}});
 if(!token()||!validAccount())location.replace("index.html");else connect();
