@@ -1117,6 +1117,7 @@ app.get("/api/rooms/live", authenticate, requireGuest, guestRoomLimit, async (re
               (r.status = 'live' AND r.guest_entry_open = TRUE AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW())) AS "canJoin",
               u.display_name AS "creatorName",
               EXISTS (SELECT 1 FROM creator_live_room_assistants a WHERE a.room_id = r.id AND a.assistant_user_id = $1) AS "isAssistant",
+              EXISTS (SELECT 1 FROM creator_live_room_assistants a WHERE a.room_id = r.id AND a.assistant_user_id = $1 AND r.status = 'live' AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW()) AND (r.host_return_deadline IS NULL OR a.can_manage_during_host_absence = TRUE)) AS "canAssistantJoin",
               EXISTS (SELECT 1 FROM creator_live_guest_participants gp WHERE gp.room_id = r.id AND gp.account_id = $1) AS "hasParticipated",
               EXISTS (SELECT 1 FROM creator_live_room_feedback f WHERE f.room_id = r.id AND f.guest_user_id = $1) AS "hasRated"
        FROM creator_live_rooms r
