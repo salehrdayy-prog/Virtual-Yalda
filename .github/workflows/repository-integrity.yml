@@ -65,7 +65,8 @@ jobs:
             019_runtime_support.sql \
             020_guest_public_chat.sql \
             021_guest_live_room_participants.sql \
-            022_creator_host_presence.sql
+            022_creator_host_presence.sql \
+            023_guest_seat_reservation.sql
           do
             echo "Applying $file"
             psql -v ON_ERROR_STOP=1 -f "$file"
