@@ -323,6 +323,69 @@ function requireAdminPermission(permissionKey) {
   };
 }
 
+
+app.get("/api/admin/advertising/requests", authenticate, requireAdminPermission("ads.review"), async (req, res) => {
+  const status = String(req.query.status || "");
+  const allowedStatuses = new Set(["pending", "under_review", "approved", "rejected", "closed"]);
+  if (status && !allowedStatuses.has(status)) return res.status(400).json({ success: false, message: "وضعیت درخواست معتبر نیست." });
+  try {
+    const result = await pool.query(
+      "SELECT r.id, r.contact_name AS \"contactName\", r.contact, r.details, r.status, r.approved_amount_toman AS \"approvedAmountToman\", r.payment_status AS \"paymentStatus\", r.created_at AS \"createdAt\", u.username AS \"advertiserUsername\", u.display_name AS \"advertiserName\" FROM virtual_yalda.advertising_requests r LEFT JOIN users u ON u.id = r.advertiser_user_id WHERE ($1 = '' OR r.status = $1) ORDER BY r.created_at DESC LIMIT 100",
+      [status]
+    );
+    res.json({ success: true, requests: result.rows });
+  } catch (error) {
+    console.error("Admin advertising list failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت درخواست‌های تبلیغاتی ممکن نشد." });
+  }
+});
+app.post("/api/admin/advertising/requests/:requestId/review", authenticate, requireAdminPermission("ads.review"), async (req, res) => {
+  const requestId = String(req.params.requestId || "");
+  const status = String(req.body && req.body.status || "");
+  const amount = Number(req.body && req.body.approvedAmountToman);
+  if (!/^\d+$/.test(requestId)) return res.status(400).json({ success: false, message: "شناسه درخواست معتبر نیست." });
+  if (!["approved", "rejected"].includes(status)) return res.status(400).json({ success: false, message: "تصمیم بررسی معتبر نیست." });
+  if (status === "approved" && (!Number.isSafeInteger(amount) || amount < 1000 || amount > 1000000000)) return res.status(400).json({ success: false, message: "مبلغ تاییدشده باید بین ۱٬۰۰۰ تا ۱٬۰۰۰٬۰۰۰٬۰۰۰ تومان باشد." });
+  try {
+    const result = await pool.query(
+      "UPDATE virtual_yalda.advertising_requests SET status = $2, reviewed_at = NOW(), approved_amount_toman = CASE WHEN $2 = 'approved' THEN $3 ELSE NULL END, payment_status = CASE WHEN $2 = 'approved' THEN 'pending' ELSE 'not_required' END, payment_due_at = CASE WHEN $2 = 'approved' THEN NOW() + INTERVAL '7 days' ELSE NULL END WHERE id = $1 AND status IN ('pending', 'under_review') RETURNING id, advertiser_user_id, status, approved_amount_toman",
+      [requestId, status, status === "approved" ? amount : null]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: "درخواست در انتظار بررسی پیدا نشد." });
+    const row = result.rows[0];
+    await pool.query(
+      "INSERT INTO admin_audit_logs (actor_admin_id, action_key, target_type, target_id, metadata) VALUES ($1, $2, 'advertising_request', $3, $4::jsonb)",
+      [req.admin.id, status === "approved" ? "ads.approve" : "ads.reject", requestId, JSON.stringify({ amountToman: row.approved_amount_toman || null })]
+    );
+    if (row.advertiser_user_id) {
+      const body = status === "approved"
+        ? "درخواست تبلیغت تایید شد. مبلغ قابل پرداخت: " + Number(row.approved_amount_toman).toLocaleString("fa-IR") + " تومان."
+        : "درخواست تبلیغت تایید نشد و نیازی به پرداخت نیست.";
+      await pool.query(
+        "INSERT INTO app_notifications (user_id, category, title, body, action_url) VALUES ($1, 'advertising_review', $2, $3, 'advertiser-requests.html')",
+        [row.advertiser_user_id, status === "approved" ? "درخواست تبلیغ تایید شد" : "نتیجه بررسی تبلیغ", body]
+      );
+    }
+    res.json({ success: true, message: status === "approved" ? "درخواست تایید شد؛ اکنون پرداخت لازم است." : "درخواست رد شد؛ پرداختی لازم نیست.", request: row });
+  } catch (error) {
+    console.error("Admin advertising review failed:", error.message);
+    res.status(503).json({ success: false, message: "بررسی درخواست تبلیغ انجام نشد." });
+  }
+});
+app.get("/api/advertising/my-requests", authenticate, async (req, res) => {
+  const userId = String(req.user.accountId || "");
+  if (req.user.role !== "guest" || !/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای دیدن درخواست‌ها باید با حساب تبلیغ‌کننده وارد شوی." });
+  try {
+    const role = await pool.query("SELECT 1 FROM user_roles WHERE user_id = $1 AND role = 'advertiser' AND status = 'active' LIMIT 1", [userId]);
+    if (!role.rowCount) return res.status(403).json({ success: false, message: "پنل تبلیغ‌کننده برای این حساب فعال نیست." });
+    const result = await pool.query("SELECT id, contact_name AS \"contactName\", details, status, approved_amount_toman AS \"approvedAmountToman\", payment_status AS \"paymentStatus\", payment_due_at AS \"paymentDueAt\", created_at AS \"createdAt\" FROM virtual_yalda.advertising_requests WHERE advertiser_user_id = $1 ORDER BY created_at DESC LIMIT 100", [userId]);
+    res.json({ success: true, requests: result.rows });
+  } catch (error) {
+    console.error("Advertiser requests read failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت درخواست‌های تو ممکن نشد." });
+  }
+});
+
 const presenceRateLimit = rateLimit({ windowMs: 60 * 1000, limit: 90, standardHeaders: "draft-7", legacyHeaders: false });
 app.post("/api/presence/heartbeat", presenceRateLimit, async (req, res) => {
   const visitorId = String(req.body && req.body.visitorId || "");
