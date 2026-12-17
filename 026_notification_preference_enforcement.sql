@@ -14,6 +14,9 @@ BEGIN
   WHERE user_id = NEW.user_id;
 
   IF NOT FOUND THEN
+    IF NEW.category LIKE 'advertising_%' THEN
+      RETURN NULL;
+    END IF;
     RETURN NEW;
   END IF;
 
