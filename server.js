@@ -33,6 +33,8 @@ const pool = new Pool({
 });
 
 app.disable("x-powered-by");
+// Render runs the app behind one trusted reverse-proxy hop.
+app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors({ origin: CLIENT_ORIGIN === "*" ? true : CLIENT_ORIGIN.split(",").map(v => v.trim()) }));
 app.use(express.json({ limit: "10kb" }));
@@ -443,7 +445,7 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
     joinStage = "commit_guest_participant";
     await client.query("COMMIT");
     joinStage = "load_livekit_sdk";
-    const { AccessToken } = await import("livekit-server-sdk");
+    const { AccessToken, TrackSource } = await import("livekit-server-sdk");
     joinStage = "create_guest_token";
     const access = new AccessToken(liveKitKey, liveKitSecret, {
       identity: "guest_" + String(req.user.sub),
@@ -455,7 +457,7 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
       room: "vy_" + String(room.id).replace(/-/g, ""),
       canPublish: true,
       canSubscribe: true,
-      canPublishSources: ["microphone", "camera"],
+      canPublishSources: [TrackSource.MICROPHONE, TrackSource.CAMERA],
       canPublishData: true
     });
     joinStage = "sign_guest_token";
