@@ -492,6 +492,33 @@ app.post("/api/notifications/:notificationId/read", authenticate, async (req, re
     res.status(503).json({ success: false, message: "به‌روزرسانی اعلان ممکن نشد." });
   }
 });
+app.get("/api/notifications/preferences", authenticate, async (req, res) => {
+  const userId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
+  if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای تنظیم اعلان‌ها باید وارد حساب شوی." });
+  try {
+    await pool.query("INSERT INTO notification_preferences (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING", [userId]);
+    const result = await pool.query("SELECT in_app_enabled AS \"inAppEnabled\", sound_enabled AS \"soundEnabled\", room_updates_enabled AS \"roomUpdatesEnabled\", profile_activity_enabled AS \"profileActivityEnabled\", advertising_enabled AS \"advertisingEnabled\", system_announcements_enabled AS \"systemAnnouncementsEnabled\" FROM notification_preferences WHERE user_id = $1", [userId]);
+    res.json({ success: true, preferences: result.rows[0] });
+  } catch (error) {
+    console.error("Notification preferences read failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت تنظیمات اعلان‌ها ممکن نشد." });
+  }
+});
+app.put("/api/notifications/preferences", authenticate, async (req, res) => {
+  const userId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
+  if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای تنظیم اعلان‌ها باید وارد حساب شوی." });
+  const keys = ["inAppEnabled", "soundEnabled", "roomUpdatesEnabled", "profileActivityEnabled", "advertisingEnabled", "systemAnnouncementsEnabled"];
+  for (const key of keys) if (typeof (req.body && req.body[key]) !== "boolean") return res.status(400).json({ success: false, message: "همه تنظیمات اعلان‌ها باید مشخص شوند." });
+  try {
+    const values = keys.map(key => req.body[key]);
+    const result = await pool.query("INSERT INTO notification_preferences (user_id, in_app_enabled, sound_enabled, room_updates_enabled, profile_activity_enabled, advertising_enabled, system_announcements_enabled) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (user_id) DO UPDATE SET in_app_enabled=EXCLUDED.in_app_enabled, sound_enabled=EXCLUDED.sound_enabled, room_updates_enabled=EXCLUDED.room_updates_enabled, profile_activity_enabled=EXCLUDED.profile_activity_enabled, advertising_enabled=EXCLUDED.advertising_enabled, system_announcements_enabled=EXCLUDED.system_announcements_enabled, updated_at=NOW() RETURNING in_app_enabled AS \"inAppEnabled\", sound_enabled AS \"soundEnabled\", room_updates_enabled AS \"roomUpdatesEnabled\", profile_activity_enabled AS \"profileActivityEnabled\", advertising_enabled AS \"advertisingEnabled\", system_announcements_enabled AS \"systemAnnouncementsEnabled\"", [userId, ...values]);
+    res.json({ success: true, preferences: result.rows[0], message: "تنظیمات اعلان‌ها ذخیره شد." });
+  } catch (error) {
+    console.error("Notification preferences update failed:", error.message);
+    res.status(503).json({ success: false, message: "ذخیره تنظیمات اعلان‌ها ممکن نشد." });
+  }
+});
+
 app.post("/api/notifications/read-all", authenticate, async (req, res) => {
   const userId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
   if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای مدیریت اعلان‌ها باید وارد شوی." });
