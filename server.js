@@ -346,6 +346,37 @@ app.post("/api/advertising/requests", authenticate, rateLimit({ windowMs: 60 * 6
 });
 
 
+app.get("/api/profile/me", authenticate, async (req, res) => {
+  const userId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
+  if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای ویرایش پروفایل باید با حساب ثبت‌نام‌شده وارد شوی." });
+  try {
+    await pool.query("INSERT INTO user_profiles (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING", [userId]);
+    const result = await pool.query("SELECT u.username, u.display_name AS \"displayName\", p.biography, p.interests, p.is_private AS \"isPrivate\", p.comments_enabled AS \"commentsEnabled\", p.profile_visible AS \"profileVisible\", p.is_hidden AS \"isHidden\", p.show_biography AS \"showBiography\", p.show_interests AS \"showInterests\" FROM users u JOIN user_profiles p ON p.user_id = u.id WHERE u.id = $1 LIMIT 1", [userId]);
+    if (!result.rowCount) return res.status(404).json({ success: false, message: "پروفایل پیدا نشد." });
+    res.json({ success: true, profile: result.rows[0] });
+  } catch (error) {
+    console.error("Profile settings read failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت پروفایل ممکن نشد." });
+  }
+});
+app.put("/api/profile/me", authenticate, async (req, res) => {
+  const userId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
+  if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای ویرایش پروفایل باید با حساب ثبت‌نام‌شده وارد شوی." });
+  const biography = String(req.body && req.body.biography || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F<>]/g, "").trim().slice(0, 500);
+  const interests = Array.isArray(req.body && req.body.interests) ? req.body.interests.map(x => String(x).normalize("NFKC").replace(/[\u0000-\u001F\u007F<>]/g, "").trim().slice(0, 40)).filter(Boolean).slice(0, 10) : [];
+  const keys = ["isPrivate", "commentsEnabled", "profileVisible", "isHidden", "showBiography", "showInterests"];
+  for (const key of keys) if (req.body && req.body[key] !== undefined && typeof req.body[key] !== "boolean") return res.status(400).json({ success: false, message: "یکی از تنظیمات حریم خصوصی معتبر نیست." });
+  const values = keys.map(key => typeof (req.body && req.body[key]) === "boolean" ? req.body[key] : null);
+  try {
+    await pool.query("INSERT INTO user_profiles (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING", [userId]);
+    const result = await pool.query("UPDATE user_profiles SET biography = $2, interests = $3::jsonb, is_private = COALESCE($4,is_private), comments_enabled = COALESCE($5,comments_enabled), profile_visible = COALESCE($6,profile_visible), is_hidden = COALESCE($7,is_hidden), show_biography = COALESCE($8,show_biography), show_interests = COALESCE($9,show_interests), updated_at = NOW() WHERE user_id = $1 RETURNING biography, interests, is_private AS \"isPrivate\", comments_enabled AS \"commentsEnabled\", profile_visible AS \"profileVisible\", is_hidden AS \"isHidden\", show_biography AS \"showBiography\", show_interests AS \"showInterests\"", [userId, biography, JSON.stringify(interests), ...values]);
+    res.json({ success: true, message: "تنظیمات پروفایل ذخیره شد.", profile: result.rows[0] });
+  } catch (error) {
+    console.error("Profile settings update failed:", error.message);
+    res.status(503).json({ success: false, message: "ذخیره تنظیمات پروفایل ممکن نشد." });
+  }
+});
+
 app.get("/api/notifications", authenticate, async (req, res) => {
   const userId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
   if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای دیدن اعلان‌ها باید با حساب ثبت‌نام‌شده وارد شوی." });
