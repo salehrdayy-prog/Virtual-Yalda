@@ -670,6 +670,137 @@ app.post("/api/rooms/:roomId/leave", authenticate, requireGuest, guestRoomLimit,
   }
 });
 
+
+const roomChatReadLimit = rateLimit({ windowMs: 60 * 1000, limit: 90, standardHeaders: "draft-7", legacyHeaders: false });
+const roomChatWriteLimit = rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false });
+function validRoomId(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ""));
+}
+app.get("/api/rooms/:roomId/chat", authenticate, roomChatReadLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  const afterIdText = String(req.query.afterId || "");
+  if (afterIdText && (!/^\\d+$/.test(afterIdText) || !Number.isSafeInteger(Number(afterIdText)) || Number(afterIdText) < 1)) {
+    return res.status(400).json({ success: false, message: "نشانگر پیام معتبر نیست." });
+  }
+  try {
+    let roomResult;
+    if (req.user.role === "blogger" && /^\\d+$/.test(String(req.user.sub || ""))) {
+      roomResult = await pool.query(
+        `SELECT id, chat_enabled AS "chatEnabled", paused_message AS "pausedMessage"
+         FROM creator_live_rooms WHERE id = $1 AND creator_user_id = $2 AND status = 'live' LIMIT 1`,
+        [roomId, req.user.sub]
+      );
+    } else if (req.user.role === "guest" && validRoomId(req.user.sub)) {
+      roomResult = await pool.query(
+        `SELECT r.id, r.chat_enabled AS "chatEnabled", r.paused_message AS "pausedMessage"
+         FROM creator_live_rooms r
+         JOIN creator_live_guest_participants p ON p.room_id = r.id
+         WHERE r.id = $1 AND r.status = 'live' AND p.guest_id = $2
+           AND p.left_at IS NULL AND p.last_seen_at > NOW() - INTERVAL '60 seconds'
+         LIMIT 1`,
+        [roomId, req.user.sub]
+      );
+    } else {
+      return res.status(403).json({ success: false, message: "دسترسی به گفت‌وگوی این اتاق مجاز نیست." });
+    }
+    const room = roomResult.rows[0];
+    if (!room) return res.status(403).json({ success: false, message: "برای دیدن گفت‌وگوی اتاق باید عضو فعال آن باشی." });
+    let messages;
+    if (afterIdText) {
+      messages = await pool.query(
+        `SELECT m.id, m.message_text AS "messageText", m.created_at AS "createdAt",
+                u.display_name AS "displayName"
+         FROM creator_live_chat_messages m
+         JOIN users u ON u.id = m.user_id
+         WHERE m.room_id = $1 AND m.is_hidden = FALSE AND m.id > $2
+         ORDER BY m.created_at ASC, m.id ASC LIMIT 50`,
+        [roomId, afterIdText]
+      );
+    } else {
+      messages = await pool.query(
+        `SELECT id, "messageText", "createdAt", "displayName" FROM (
+           SELECT m.id, m.message_text AS "messageText", m.created_at AS "createdAt",
+                  u.display_name AS "displayName"
+           FROM creator_live_chat_messages m
+           JOIN users u ON u.id = m.user_id
+           WHERE m.room_id = $1 AND m.is_hidden = FALSE
+           ORDER BY m.created_at DESC, m.id DESC LIMIT 50
+         ) recent ORDER BY "createdAt" ASC, id ASC`,
+        [roomId]
+      );
+    }
+    res.json({ success: true, chatEnabled: room.chatEnabled, pausedMessage: room.pausedMessage, messages: messages.rows });
+  } catch (error) {
+    console.error("Room chat read failed:", error.message);
+    res.status(503).json({ success: false, message: "گفت‌وگوی اتاق فعلاً در دسترس نیست." });
+  }
+});
+app.post("/api/rooms/:roomId/chat", authenticate, requireGuest, roomChatWriteLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  const userId = String(req.user.accountId || "");
+  const messageText = String(req.body && req.body.messageText || "")
+    .normalize("NFKC")
+    .replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F<>]/g, "")
+    .trim()
+    .slice(0, 2000);
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  if (!/^\\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای ارسال پیام در اتاق باید با حساب مهمان ثبت‌نام‌شده وارد شوی." });
+  if (messageText.length < 1) return res.status(400).json({ success: false, message: "متن پیام خالی است." });
+  try {
+    const membership = await pool.query(
+      `SELECT r.chat_enabled
+       FROM creator_live_rooms r
+       JOIN creator_live_guest_participants p ON p.room_id = r.id
+       WHERE r.id = $1 AND r.status = 'live' AND r.chat_enabled = TRUE
+         AND p.guest_id = $2 AND p.left_at IS NULL
+         AND p.last_seen_at > NOW() - INTERVAL '60 seconds'
+       LIMIT 1`,
+      [roomId, req.user.sub]
+    );
+    if (!membership.rowCount) return res.status(403).json({ success: false, message: "چت اتاق بسته است یا عضویت فعالی در اتاق نداری." });
+    const inserted = await pool.query(
+      `INSERT INTO creator_live_chat_messages (room_id, user_id, message_text)
+       VALUES ($1, $2, $3)
+       RETURNING id, message_text AS "messageText", created_at AS "createdAt"`,
+      [roomId, userId, messageText]
+    );
+    res.status(201).json({
+      success: true,
+      message: { ...inserted.rows[0], displayName: req.user.displayName }
+    });
+  } catch (error) {
+    console.error("Room chat send failed:", error.message);
+    res.status(503).json({ success: false, message: "ارسال پیام در اتاق ممکن نشد." });
+  }
+});
+app.post("/api/creator/rooms/:roomId/chat-settings", authenticate, requireBlogger, creatorRoomWriteLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  const enabled = req.body && req.body.enabled;
+  const notice = String(req.body && req.body.notice || "").normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F<>]/g, "").trim().slice(0, 500);
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  if (typeof enabled !== "boolean") return res.status(400).json({ success: false, message: "وضعیت چت معتبر نیست." });
+  if (!enabled && notice.length < 5) return res.status(400).json({ success: false, message: "برای بستن چت، پیام اطلاع‌رسانی به مهمان‌ها را بنویس." });
+  try {
+    const result = await pool.query(
+      `UPDATE creator_live_rooms
+       SET chat_enabled = $3, paused_message = CASE WHEN $3 THEN NULL ELSE $4 END, updated_at = NOW()
+       WHERE id = $1 AND creator_user_id = $2 AND status = 'live'
+       RETURNING chat_enabled AS "chatEnabled", paused_message AS "pausedMessage"`,
+      [roomId, req.user.sub, enabled, notice || null]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: "اتاق زنده متعلق به این حساب پیدا نشد." });
+    await pool.query(
+      "INSERT INTO creator_live_room_events (room_id, actor_user_id, event_type, event_data) VALUES ($1, $2, $3, $4::jsonb)",
+      [roomId, req.user.sub, enabled ? "room_chat_enabled" : "room_chat_paused", JSON.stringify({ notice: notice || null })]
+    );
+    res.json({ success: true, ...result.rows[0] });
+  } catch (error) {
+    console.error("Room chat settings update failed:", error.message);
+    res.status(503).json({ success: false, message: "تغییر وضعیت چت اتاق ممکن نشد." });
+  }
+});
+
 const chatReadLimit = rateLimit({ windowMs: 60 * 1000, limit: 90, standardHeaders: "draft-7", legacyHeaders: false });
 const chatWriteLimit = rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false });
 
