@@ -1047,7 +1047,7 @@ app.post("/api/assistant/rooms/:roomId/livekit-token", authenticate, requireGues
   if (!liveKitUrl || !liveKitKey || !liveKitSecret) return res.status(503).json({ success: false, message: "سرویس اتاق زنده تنظیم نشده است." });
   try {
     const found = await pool.query(
-      "SELECT r.id, r.room_type, r.title, r.capacity, r.status, (r.host_return_deadline IS NOT NULL AND r.host_return_deadline > NOW()) AS host_away, a.can_mute_guests, a.can_invite_to_stage, a.can_manage_speech_requests, a.can_restrict_chat, a.can_manage_during_host_absence FROM creator_live_rooms r JOIN creator_live_room_assistants a ON a.room_id = r.id WHERE r.id = $1 AND a.assistant_user_id = $2 AND r.status = 'live' AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW()) LIMIT 1",
+      "SELECT r.id, r.room_type, r.title, r.capacity, r.status, r.chat_enabled, r.paused_message, (r.host_return_deadline IS NOT NULL AND r.host_return_deadline > NOW()) AS host_away, a.can_mute_guests, a.can_invite_to_stage, a.can_manage_speech_requests, a.can_restrict_chat, a.can_manage_during_host_absence FROM creator_live_rooms r JOIN creator_live_room_assistants a ON a.room_id = r.id WHERE r.id = $1 AND a.assistant_user_id = $2 AND r.status = 'live' AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW()) LIMIT 1",
       [roomId, req.user.accountId]
     );
     const room = found.rows[0];
@@ -1076,7 +1076,7 @@ app.post("/api/assistant/rooms/:roomId/livekit-token", authenticate, requireGues
     );
     res.json({
       success: true, serverUrl: liveKitUrl, token,
-      room: { id: room.id, title: room.title, roomType: room.room_type, capacity: room.capacity },
+      room: { id: room.id, title: room.title, roomType: room.room_type, capacity: room.capacity, chatEnabled: room.chat_enabled, pausedMessage: room.paused_message },
       permissions: { canSpeak, canMuteGuests: room.can_mute_guests, canInviteToStage: room.can_invite_to_stage, canManageSpeechRequests: room.can_manage_speech_requests, canRestrictChat: room.can_restrict_chat, canManageDuringHostAbsence: room.can_manage_during_host_absence }
     });
   } catch (error) {
