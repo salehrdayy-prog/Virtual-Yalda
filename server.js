@@ -448,7 +448,7 @@ app.get("/api/rooms/live", authenticate, requireGuest, guestRoomLimit, async (_r
        FROM creator_live_rooms r
        JOIN users u ON u.id = r.creator_user_id
        WHERE (r.status = 'live' AND r.guest_entry_open = TRUE)
-          OR (r.status IN ('ended', 'cancelled') AND r.ended_at > NOW() - INTERVAL '24 hours')
+          OR r.status IN ('ended', 'cancelled')
        ORDER BY CASE WHEN r.status = 'live' THEN 0 ELSE 1 END,
                 r.started_at DESC NULLS LAST, r.ended_at DESC NULLS LAST
        LIMIT 60`
