@@ -104,15 +104,25 @@
       <button class="auth-close" id="authClose" type="button" aria-label="Close">×</button>
       <span class="section-kicker">شب یلدای مجازی</span>
       <h2 id="authTitle">ورود به جشن</h2>
-      <p class="auth-description" id="authDescription">نام و نام خانوادگی خودت را وارد کن؛ ایمیل و رمز عبور لازم نیست.</p>
+      <p class="auth-description" id="authDescription">برای ورود مهمان، حساب کاربری بساز یا وارد حساب قبلی‌ات شو.</p>
+      <div class="auth-tabs" role="tablist" aria-label="نوع ورود">
+        <button class="auth-tab active" id="guestRegisterTab" type="button" role="tab" aria-selected="true">ساخت حساب</button>
+        <button class="auth-tab" id="guestLoginTab" type="button" role="tab" aria-selected="false">ورود</button>
+      </div>
       <form id="authForm" novalidate>
-        <label class="auth-field" for="displayNameInput">نام و نام خانوادگی
+        <label class="auth-field" for="usernameInput">نام کاربری
+          <input id="usernameInput" name="username" type="text" minlength="5" maxlength="32" autocomplete="username" required placeholder="@yourname" />
+        </label>
+        <label class="auth-field" for="displayNameInput" id="displayNameField">نام و نام خانوادگی
           <input id="displayNameInput" name="displayName" type="text" minlength="2" maxlength="32" autocomplete="name" required placeholder="مثلاً: علی رضایی" />
         </label>
+        <label class="auth-field" for="passwordInput">رمز عبور
+          <input id="passwordInput" name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required placeholder="حداقل ۸ نویسه" />
+        </label>
         <p class="auth-error" id="authMessage" role="status" aria-live="polite"></p>
-        <button class="button button-primary auth-submit" id="authSubmit" type="button">ورود به جشن</button>
+        <button class="button button-primary auth-submit" id="authSubmit" type="submit">ساخت حساب مهمان</button>
       </form>
-      <p class="auth-switch">نامی وارد کن که با نمایش عمومی آن مشکلی نداشته باشی.</p>
+      <p class="auth-switch" id="guestAuthNote">توجه: در صورت فراموشی رمز عبور، بازیابی آن در نسخه فعلی فعال نیست.</p>
     </div>
   </section>
   <section class="auth-overlay" id="advertiserOverlay" hidden aria-modal="true" role="dialog" aria-labelledby="advertiserTitleDialog">
