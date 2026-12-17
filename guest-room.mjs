@@ -2,6 +2,7 @@ import { Room, RoomEvent, VideoPresets, createLocalAudioTrack, createLocalVideoT
 const $=id=>document.getElementById(id);
 const API=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\/+$/,"");
 const token=()=>localStorage.getItem("virtual_yalda_token")||"";
+function hasAccount(){try{const u=JSON.parse(localStorage.getItem("virtual_yalda_user")||"null");return Boolean(u&&u.id&&u.username&&u.role==="guest")}catch{return false}}
 const roomId=new URLSearchParams(location.search).get("room")||"";
 let room=null,roomType="audio",mic=null,camera=null,heartbeatTimer=null,chatTimer=null,chatSeenIds=new Set(),joined=false;
 function status(message){$("guestStatus").textContent=message}
@@ -54,4 +55,4 @@ async function toggleCamera(){if(!room||!joined||roomType!=="video")return;$("ca
 async function leave(){clearInterval(heartbeatTimer);heartbeatTimer=null;clearInterval(chatTimer);chatTimer=null;if(room)await room.disconnect().catch(()=>{});$("roomChatPanel").hidden=true;$("audioRoomPanel").hidden=true;$("guestStage").hidden=false;if(mic){mic.stop();mic=null}if(camera){camera.stop();camera=null}try{await post("/api/rooms/"+roomId+"/leave")}catch{}joined=false;status("از اتاق خارج شدی.");updateButtons()}
 $("roomChatForm").addEventListener("submit",sendRoomChat);$("joinButton").addEventListener("click",join);$("leaveButton").addEventListener("click",leave);$("micButton").addEventListener("click",toggleMic);$("cameraButton").addEventListener("click",toggleCamera);
 if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(roomId)){$("joinButton").disabled=true;status("شناسه اتاق معتبر نیست.")}
-if(!token())location.replace("index.html");updateButtons();window.addEventListener("beforeunload",()=>{clearInterval(heartbeatTimer);if(room)room.disconnect()});
+if(!token()||!hasAccount())location.replace("index.html");updateButtons();window.addEventListener("beforeunload",()=>{clearInterval(heartbeatTimer);if(room)room.disconnect()});
