@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const API=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\/+$/,"");
 const token=()=>localStorage.getItem("virtual_yalda_token")||"";
 const roomId=new URLSearchParams(location.search).get("room")||"";
-let room=null,mic=null,canSpeak=false,heartbeatTimer=null,connected=false;
+let room=null,mic=null,canSpeak=false,canManageSpeechRequests=false,heartbeatTimer=null,stageQueueTimer=null,connected=false;
 function status(message){$("assistantRoomStatus").textContent=message}
 function validAccount(){try{const u=JSON.parse(localStorage.getItem("virtual_yalda_user")||"null");return Boolean(u&&u.id&&u.username&&u.role==="guest")}catch{return false}}
 async function post(path,body={}){
@@ -12,6 +12,32 @@ async function post(path,body={}){
  if(!response.ok||!data.success)throw new Error(data.message||"درخواست انجام نشد.");
  return data;
 }
+
+async function loadStageRequests(){
+ if(!connected||!canManageSpeechRequests)return;
+ try{
+  const response=await fetch(API+"/api/creator/rooms/"+encodeURIComponent(roomId)+"/stage-requests",{headers:{Authorization:"Bearer "+token()},cache:"no-store"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success)throw new Error(data.message||"دریافت صف درخواست‌ها ممکن نشد.");
+  const root=$("assistantStageList");root.replaceChildren();$("assistantStageRequestPanel").hidden=false;
+  if(!data.requests.length){const empty=document.createElement("p");empty.textContent="درخواست در انتظاری وجود ندارد.";root.append(empty);return}
+  data.requests.forEach(item=>{
+   const row=document.createElement("div");row.className="assistant-stage-request";
+   const name=document.createElement("strong");name.textContent=item.displayName||item.username||"مهمان";
+   const accept=document.createElement("button");accept.type="button";accept.textContent="اجازه صحبت";accept.addEventListener("click",()=>handleStageDecision(item.id,"accepted",accept));
+   const reject=document.createElement("button");reject.type="button";reject.className="reject";reject.textContent="رد درخواست";reject.addEventListener("click",()=>handleStageDecision(item.id,"rejected",reject));
+   row.append(name,accept,reject);root.append(row);
+  });
+ }catch(error){$("assistantStageStatus").textContent=error.message||"صف درخواست‌ها در دسترس نیست."}
+}
+async function handleStageDecision(id,decision,button){
+ button.disabled=true;
+ try{
+  const data=await post("/api/creator/rooms/"+encodeURIComponent(roomId)+"/stage-requests/"+encodeURIComponent(id)+"/decision",{decision});
+  $("assistantStageStatus").textContent=data.message||"تصمیم ثبت شد.";await loadStageRequests();
+ }catch(error){$("assistantStageStatus").textContent=error.message||"ثبت تصمیم ممکن نشد.";button.disabled=false}
+}
+
 function renderPeople(){
  if(!room)return;
  const root=$("assistantAudioPeople");root.replaceChildren();
@@ -50,7 +76,7 @@ async function connect(){
  status("در حال بررسی دسترسی مدیر کمکی...");
  try{
   const data=await post("/api/assistant/rooms/"+encodeURIComponent(roomId)+"/livekit-token");
-  canSpeak=Boolean(data.permissions&&data.permissions.canSpeak);
+  canSpeak=Boolean(data.permissions&&data.permissions.canSpeak);canManageSpeechRequests=Boolean(data.permissions&&data.permissions.canManageSpeechRequests);
   $("assistantRoomTitle").textContent=data.room.title;
   $("assistantRoomMeta").textContent=(data.room.roomType==="audio"?"اتاق صوتی":"اتاق تصویری")+" · مدیر کمکی · ظرفیت "+data.room.capacity;
   if(!canSpeak)status("دسترسی شنونده داری؛ اجازه انتشار میکروفون برایت فعال نیست.");
@@ -62,12 +88,12 @@ async function connect(){
   room.on(RoomEvent.TrackMuted,renderPeople);
   room.on(RoomEvent.TrackUnmuted,renderPeople);
   room.on(RoomEvent.Disconnected,()=>{
-   connected=false;clearInterval(heartbeatTimer);heartbeatTimer=null;
+   connected=false;clearInterval(heartbeatTimer);heartbeatTimer=null;clearInterval(stageQueueTimer);stageQueueTimer=null;$("assistantStageRequestPanel").hidden=true;
    status("اتصال اتاق قطع شد.");updateButtons();
   });
   status("در حال اتصال به اتاق...");
   await room.connect(data.serverUrl,data.token);
-  connected=true;renderPeople();await heartbeat();heartbeatTimer=setInterval(heartbeat,20000);
+  connected=true;renderPeople();await heartbeat();heartbeatTimer=setInterval(heartbeat,20000);if(canManageSpeechRequests){await loadStageRequests();stageQueueTimer=setInterval(loadStageRequests,5000)}
   $("assistantLeaveButton").disabled=false;
   status(canSpeak?"وارد اتاق شدی. میکروفون به‌صورت پیش‌فرض خاموش است.":"وارد اتاق شدی و فقط دسترسی شنیدن داری.");
   updateButtons();
@@ -84,7 +110,7 @@ async function toggleMic(){
  finally{updateButtons()}
 }
 async function leave(){
- clearInterval(heartbeatTimer);heartbeatTimer=null;
+ clearInterval(heartbeatTimer);heartbeatTimer=null;clearInterval(stageQueueTimer);stageQueueTimer=null;
  if(room)await room.disconnect().catch(()=>{});
  if(mic){mic.stop();mic=null}
  try{await post("/api/assistant/rooms/"+encodeURIComponent(roomId)+"/leave")}catch{}
