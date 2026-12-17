@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#100b12">
+<title>پنل مدیریت | شب یلدای مجازی</title>
+<link rel="stylesheet" href="style.css?v=20261217-admin1">
+<script defer src="config.js?v=20261217-admin1"></script>
+<script defer src="admin.js?v=20261217-admin1"></script>
+<style>
+.admin-page{width:min(1000px,calc(100% - 28px));margin:28px auto 60px}.admin-panel,.admin-login{border:1px solid #e5bd7540;border-radius:18px;padding:20px;background:linear-gradient(145deg,#281923,#171018)}.admin-login{max-width:430px;margin:50px auto}.admin-login h1,.admin-panel h1{margin-top:0}.admin-field{display:grid;gap:7px;margin:12px 0;font-size:13px}.admin-field input,.admin-filter{border:1px solid #765367;border-radius:10px;padding:11px;background:#120d14;color:white;font:inherit}.admin-status{min-height:25px;color:#e5bd75;font-size:12px}.admin-request-list{display:grid;gap:12px;margin-top:16px}.admin-request{padding:16px;border:1px solid #76536780;border-radius:14px;background:#1a121b}.admin-request h2{font-size:15px;margin:0 0 7px}.admin-request p{font-size:12px;line-height:1.9;color:#ddceda;overflow-wrap:anywhere}.admin-meta{font-size:11px;color:#bdaeb9}.admin-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}.admin-actions input{width:180px;max-width:100%;border:1px solid #765367;border-radius:9px;padding:9px;background:#120d14;color:white}.admin-actions button{border:0;border-radius:9px;padding:9px 13px;background:#31513f;color:white;font:inherit}.admin-actions button.reject{background:#633047}.admin-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header class="site-header dashboard-header"><a class="brand" href="index.html"><span class="brand-mark">❋</span><span>شب یلدای مجازی</span></a><a class="chat-back" href="index.html">صفحه اصلی</a></header>
+<main class="admin-page">
+<section id="adminLoginPanel" class="admin-login"><h1>ورود مدیر</h1><p>این بخش فقط برای حساب‌هایی است که دسترسی مدیریتی آن‌ها در پایگاه داده فعال شده است.</p>
+<form id="adminLoginForm"><label class="admin-field">نام کاربری<input id="adminUsername" required autocomplete="username" placeholder="@username"></label><label class="admin-field">رمز عبور<input id="adminPassword" type="password" required autocomplete="current-password"></label><button class="button button-primary" type="submit" id="adminLoginButton">ورود به پنل</button></form><p id="adminLoginStatus" class="admin-status" role="status"></p></section>
+<section id="adminPanel" class="admin-panel" hidden><div class="admin-top"><div><h1>درخواست‌های تبلیغاتی</h1><p>درخواست را بررسی کن؛ فقط پس از تایید، مبلغ پرداخت نمایش داده می‌شود.</p></div><button id="adminLogout" class="chat-back" type="button">خروج امن</button></div>
+<label class="admin-field">فیلتر وضعیت<select id="adminStatusFilter" class="admin-filter"><option value="">همه وضعیت‌ها</option><option value="pending">در انتظار بررسی</option><option value="under_review">در حال بررسی</option><option value="approved">تاییدشده</option><option value="rejected">ردشده</option></select></label>
+<p id="adminStatus" class="admin-status" role="status" aria-live="polite"></p><section id="adminRequestList" class="admin-request-list"></section>
+</section>
+</main>
+</body>
+</html>
