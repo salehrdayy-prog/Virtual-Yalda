@@ -88,16 +88,32 @@ function showGuestDashboard(user) {
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 
+let guestAuthMode = "register";
+function setGuestAuthMode(mode) {
+  guestAuthMode = mode;
+  const registering = mode === "register";
+  $("displayNameField").hidden = !registering;
+  $("guestRegisterTab").classList.toggle("active", registering);
+  $("guestLoginTab").classList.toggle("active", !registering);
+  $("guestRegisterTab").setAttribute("aria-selected", String(registering));
+  $("guestLoginTab").setAttribute("aria-selected", String(!registering));
+  $("authSubmit").textContent = registering ? "ساخت حساب مهمان" : "ورود به حساب";
+  $("passwordInput").autocomplete = registering ? "new-password" : "current-password";
+  $("guestAuthNote").textContent = registering
+    ? "توجه: در صورت فراموشی رمز عبور، بازیابی آن در نسخه فعلی فعال نیست."
+    : "با همان نام کاربری و رمز عبوری که هنگام ثبت‌نام ساختی وارد شو.";
+  $("authMessage").textContent = "";
+}
 function openNameEntry(role = "guest") {
   selectedRole = role;
-  $("authTitle").textContent = role === "blogger" ? (currentLanguage === "fa" ? "ورود به عنوان بلاگر" : "Join as a blogger") : (currentLanguage === "fa" ? "ورود به عنوان مهمان" : "Join as a guest");
-  $("authSubmit").textContent = role === "blogger" ? (currentLanguage === "fa" ? "ورود به عنوان بلاگر" : "Continue as blogger") : (currentLanguage === "fa" ? "ورود به جشن" : "Join the celebration");
+  $("authTitle").textContent = currentLanguage === "fa" ? "ورود به عنوان مهمان" : "Join as a guest";
   $("authOverlay").hidden = false;
   $("authMessage").textContent = "";
+  $("usernameInput").value = storedUser()?.username || "";
   $("displayNameInput").value = storedUser()?.displayName || "";
-  $("displayNameInput").focus();
+  setGuestAuthMode("register");
+  $("usernameInput").focus();
 }
-
 function closeNameEntry() {
   $("authOverlay").hidden = true;
   $("authForm").reset();
@@ -117,10 +133,16 @@ async function api(path, body) {
   return data;
 }
 
-async function enterWithName(displayName) {
-  const cleanName = String(displayName || "").trim().replace(/\s+/g, " ").slice(0, 32);
-  if (cleanName.length < 2) throw new Error(currentLanguage === "fa" ? "نام باید حداقل ۲ حرف داشته باشد." : "Name must contain at least 2 characters.");
-  const data = await api("/api/auth/guest", { displayName: cleanName, role: selectedRole });
+async function submitGuestAccount() {
+  const username = $("usernameInput").value.trim();
+  const password = $("passwordInput").value;
+  const displayName = $("displayNameInput").value.trim().replace(/\s+/g, " ").slice(0, 32);
+  if (!/^@[A-Za-z0-9_]{4,31}$/.test(username)) throw new Error("نام کاربری باید با @ شروع شود و حداقل ۵ نویسه داشته باشد.");
+  if (password.length < 8 || password.length > 128) throw new Error("رمز عبور باید بین ۸ تا ۱۲۸ نویسه باشد.");
+  if (guestAuthMode === "register" && displayName.length < 2) throw new Error("نام و نام خانوادگی را کامل وارد کن.");
+  const endpoint = guestAuthMode === "register" ? "/api/auth/guest/register" : "/api/auth/guest/login";
+  const payload = guestAuthMode === "register" ? { username, password, displayName } : { username, password };
+  const data = await api(endpoint, payload);
   saveSession(data);
   closeNameEntry();
   window.location.assign(new URL("dashboard.html", window.location.href).href);
@@ -156,30 +178,26 @@ document.addEventListener("DOMContentLoaded", () => {
     if (event.target === $("authOverlay")) closeNameEntry();
   });
   let authSubmitting = false;
-  const submitGuestEntry = async () => {
+  $("guestRegisterTab").addEventListener("click", () => setGuestAuthMode("register"));
+  $("guestLoginTab").addEventListener("click", () => setGuestAuthMode("login"));
+  $("authForm").addEventListener("submit", async event => {
+    event.preventDefault();
     if (authSubmitting) return;
     authSubmitting = true;
     const button = $("authSubmit");
     const message = $("authMessage");
     button.disabled = true;
-    button.textContent = currentLanguage === "fa" ? "در حال اتصال..." : "Connecting...";
+    button.textContent = "در حال اتصال...";
     message.textContent = "";
     try {
-      await enterWithName($("displayNameInput").value);
+      await submitGuestAccount();
     } catch (error) {
-      message.textContent = error && error.message
-        ? error.message
-        : (currentLanguage === "fa" ? "ارتباط با سرور برقرار نشد. دوباره تلاش کن." : "Could not connect to the server. Please try again.");
+      message.textContent = error && error.message ? error.message : "ارتباط با سرور برقرار نشد. دوباره تلاش کن.";
     } finally {
       authSubmitting = false;
       button.disabled = false;
-      button.textContent = currentLanguage === "fa" ? "ورود به جشن" : "Join the celebration";
+      button.textContent = guestAuthMode === "register" ? "ساخت حساب مهمان" : "ورود به حساب";
     }
-  };
-  $("authSubmit").addEventListener("click", submitGuestEntry);
-  $("authForm").addEventListener("submit", event => {
-    event.preventDefault();
-    submitGuestEntry();
   });
   setLanguage("fa");
   updateHeader();
