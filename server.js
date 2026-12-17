@@ -1031,6 +1031,80 @@ function requireGuest(req, res, next) {
   }
   next();
 }
+
+app.post("/api/assistant/rooms/:roomId/livekit-token", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  const liveKitUrl = String(process.env.LIVEKIT_URL || "").trim();
+  const liveKitKey = String(process.env.LIVEKIT_API_KEY || "").trim();
+  const liveKitSecret = String(process.env.LIVEKIT_API_SECRET || "").trim();
+  if (!liveKitUrl || !liveKitKey || !liveKitSecret) return res.status(503).json({ success: false, message: "سرویس اتاق زنده تنظیم نشده است." });
+  try {
+    const found = await pool.query(
+      "SELECT r.id, r.room_type, r.title, r.capacity, r.status, (r.host_return_deadline IS NOT NULL AND r.host_return_deadline > NOW()) AS host_away, a.can_mute_guests, a.can_invite_to_stage, a.can_manage_speech_requests, a.can_restrict_chat, a.can_manage_during_host_absence FROM creator_live_rooms r JOIN creator_live_room_assistants a ON a.room_id = r.id WHERE r.id = $1 AND a.assistant_user_id = $2 AND r.status = 'live' AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW()) LIMIT 1",
+      [roomId, req.user.accountId]
+    );
+    const room = found.rows[0];
+    if (!room) return res.status(404).json({ success: false, message: "اتاق فعال یا انتصاب مدیر کمکی برای این حساب پیدا نشد." });
+    if (room.host_away && !room.can_manage_during_host_absence) return res.status(403).json({ success: false, message: "وبلاگر خارج از اتاق است و اجازه مدیریت در زمان غیبت برای تو فعال نیست." });
+    const { AccessToken, TrackSource } = await import("livekit-server-sdk");
+    const roomName = "vy_" + String(room.id).replace(/-/g, "");
+    const canSpeak = Boolean(room.can_invite_to_stage || room.can_manage_speech_requests);
+    const access = new AccessToken(liveKitKey, liveKitSecret, {
+      identity: "assistant_" + String(req.user.accountId),
+      name: String(req.user.displayName || "مدیر کمکی").slice(0, 64),
+      ttl: "2h"
+    });
+    access.addGrant({
+      roomJoin: true,
+      room: roomName,
+      canPublish: canSpeak,
+      canSubscribe: true,
+      canPublishSources: canSpeak ? [TrackSource.MICROPHONE] : [],
+      canPublishData: true
+    });
+    const token = await access.toJwt();
+    await pool.query(
+      "INSERT INTO creator_live_room_participants (room_id, user_id, participant_role, stage_status, microphone_allowed, microphone_enabled, camera_allowed, camera_enabled, joined_at, left_at, last_seen_at) VALUES ($1, $2, 'assistant', 'audience', $3, FALSE, FALSE, FALSE, NOW(), NULL, NOW()) ON CONFLICT (room_id, user_id) DO UPDATE SET participant_role = 'assistant', stage_status = 'audience', microphone_allowed = EXCLUDED.microphone_allowed, microphone_enabled = FALSE, camera_allowed = FALSE, camera_enabled = FALSE, joined_at = NOW(), left_at = NULL, last_seen_at = NOW()",
+      [roomId, req.user.accountId, canSpeak]
+    );
+    res.json({
+      success: true, serverUrl: liveKitUrl, token,
+      room: { id: room.id, title: room.title, roomType: room.room_type, capacity: room.capacity },
+      permissions: { canSpeak, canMuteGuests: room.can_mute_guests, canInviteToStage: room.can_invite_to_stage, canManageSpeechRequests: room.can_manage_speech_requests, canRestrictChat: room.can_restrict_chat, canManageDuringHostAbsence: room.can_manage_during_host_absence }
+    });
+  } catch (error) {
+    console.error("Assistant LiveKit token failed:", error.message);
+    res.status(503).json({ success: false, message: "ورود مدیر کمکی به اتاق ممکن نشد." });
+  }
+});
+app.post("/api/assistant/rooms/:roomId/heartbeat", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  try {
+    const result = await pool.query(
+      "UPDATE creator_live_room_participants p SET last_seen_at = NOW() FROM creator_live_room_assistants a JOIN creator_live_rooms r ON r.id = a.room_id WHERE p.room_id = r.id AND p.user_id = a.assistant_user_id AND r.id = $1 AND a.assistant_user_id = $2 AND r.status = 'live' AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW()) RETURNING p.id",
+      [roomId, req.user.accountId]
+    );
+    if (!result.rowCount) return res.status(409).json({ success: false, message: "دسترسی مدیر کمکی به این اتاق پایان یافته است." });
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Assistant room heartbeat failed:", error.message);
+    res.status(503).json({ success: false, message: "ثبت حضور مدیر کمکی ممکن نشد." });
+  }
+});
+app.post("/api/assistant/rooms/:roomId/leave", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  try {
+    await pool.query("UPDATE creator_live_room_participants SET left_at = NOW(), microphone_enabled = FALSE, last_seen_at = NOW() WHERE room_id = $1 AND user_id = $2 AND participant_role = 'assistant'", [roomId, req.user.accountId]);
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Assistant room leave failed:", error.message);
+    res.status(503).json({ success: false, message: "خروج مدیر کمکی ثبت نشد." });
+  }
+});
+
 app.get("/api/rooms/live", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   try {
     const result = await pool.query(
@@ -1042,6 +1116,7 @@ app.get("/api/rooms/live", authenticate, requireGuest, guestRoomLimit, async (re
               (r.status = 'live' AND r.host_return_deadline IS NOT NULL AND r.host_return_deadline > NOW()) AS "hostAway",
               (r.status = 'live' AND r.guest_entry_open = TRUE AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW())) AS "canJoin",
               u.display_name AS "creatorName",
+              EXISTS (SELECT 1 FROM creator_live_room_assistants a WHERE a.room_id = r.id AND a.assistant_user_id = $1) AS "isAssistant",
               EXISTS (SELECT 1 FROM creator_live_guest_participants gp WHERE gp.room_id = r.id AND gp.account_id = $1) AS "hasParticipated",
               EXISTS (SELECT 1 FROM creator_live_room_feedback f WHERE f.room_id = r.id AND f.guest_user_id = $1) AS "hasRated"
        FROM creator_live_rooms r
