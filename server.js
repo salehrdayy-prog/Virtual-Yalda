@@ -893,7 +893,7 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
     }
     joinStage = "check_existing_guest";
     const existing = await client.query(
-      "SELECT id FROM creator_live_guest_participants WHERE room_id = $1 AND guest_id = $2 AND (left_at IS NULL OR seat_reserved_until > NOW())",
+      "SELECT id FROM creator_live_guest_participants WHERE room_id = $1 AND guest_id = $2 AND ((left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds') OR seat_reserved_until > NOW())",
       [roomId, req.user.sub]
     );
     joinStage = "check_room_capacity";
