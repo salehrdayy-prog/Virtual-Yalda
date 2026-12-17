@@ -53,13 +53,54 @@ async function review(id,decision,amount,button){
   status(data.message||"بررسی ثبت شد.");await loadRequests();
  }catch(error){status(error.message||"ثبت تصمیم ممکن نشد.");button.disabled=false}
 }
+
+async function loadRoomMonitor(){
+ const list=$("adminRoomList");if(!list)return;list.replaceChildren();
+ try{
+  const data=await request("/api/admin/rooms/monitor");
+  if(!data.rooms.length){const p=document.createElement("p");p.textContent="اتاق فعالی وجود ندارد.";list.append(p)}
+  data.rooms.forEach(room=>{
+   const card=document.createElement("article");card.className="admin-request";
+   const title=document.createElement("h2");title.textContent=(room.roomType==="audio"?"صوتی":"تصویری")+" · "+room.title;
+   const meta=document.createElement("p");meta.textContent="وبلاگر: "+room.creatorName+" · وضعیت: "+room.status+" · مهمان‌ها: "+room.activeGuests+" از "+room.capacity;
+   const away=document.createElement("p");away.textContent=room.hostAway?"وبلاگر خارج از اتاق است · زمان بازگشت: "+Math.floor(room.hostReturnSeconds/60)+":"+String(room.hostReturnSeconds%60).padStart(2,"0"):"وبلاگر در مهلت غیبت نیست.";
+   const button=document.createElement("button");button.type="button";button.textContent="رویدادهای اتاق";button.addEventListener("click",()=>loadRoomEvents(room.id,card));
+   card.append(title,meta,away,button);list.append(card);
+  });
+  $("roomMonitorStatus").textContent="اتاق‌های فعال: "+data.rooms.length;
+ }catch(error){$("roomMonitorStatus").textContent=error.message||"پایش اتاق‌ها ممکن نشد."}
+}
+async function loadRoomEvents(roomId,container){
+ try{
+  const data=await request("/api/admin/rooms/"+encodeURIComponent(roomId)+"/events");
+  const box=document.createElement("div");box.className="admin-meta";
+  data.events.forEach(item=>{const p=document.createElement("p");p.textContent=(item.eventType||"رویداد")+" · "+(item.actorName||"سامانه")+" · "+new Date(item.createdAt).toLocaleString("fa-IR");box.append(p)});
+  const old=container.querySelector(".room-events");if(old)old.remove();box.className="room-events";container.append(box);
+ }catch(error){status(error.message||"گزارش رویدادها دریافت نشد.")}
+}
+async function loadAudit(){
+ const list=$("adminAuditList");if(!list)return;list.replaceChildren();
+ try{
+  const data=await request("/api/admin/audit/recent");
+  if(!data.logs.length){const p=document.createElement("p");p.textContent="هنوز رویداد مدیریتی ثبت نشده است.";list.append(p)}
+  data.logs.forEach(item=>{
+   const card=document.createElement("article");card.className="admin-request";
+   const title=document.createElement("h2");title.textContent=item.actionKey;
+   const meta=document.createElement("p");meta.className="admin-meta";meta.textContent=(item.actorName||"مدیر")+" · "+item.outcome+" · "+new Date(item.createdAt).toLocaleString("fa-IR");
+   const target=document.createElement("p");target.textContent=(item.targetType||"")+" "+(item.targetId||"");
+   card.append(title,meta,target);list.append(card);
+  });
+  $("auditStatus").textContent="رویدادهای نمایش‌داده‌شده: "+data.logs.length;
+ }catch(error){$("auditStatus").textContent=error.message||"گزارش مدیریتی دریافت نشد."}
+}
+
 async function login(event){
  event.preventDefault();const button=$("adminLoginButton");button.disabled=true;
  try{
   const response=await fetch(API+"/api/auth/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:$("adminUsername").value.trim(),password:$("adminPassword").value})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.success)throw new Error(data.message||"ورود مدیر انجام نشد.");
-  localStorage.setItem(KEY,data.token);$("adminPassword").value="";$("adminLoginStatus").textContent="ورود موفق بود.";showPanel(true);await loadRequests();
+  localStorage.setItem(KEY,data.token);$("adminPassword").value="";$("adminLoginStatus").textContent="ورود موفق بود.";showPanel(true);await loadRequests();loadRoomMonitor();loadAudit();
  }catch(error){$("adminLoginStatus").textContent=error.message||"ورود ممکن نشد."}
  finally{button.disabled=false}
 }
@@ -71,6 +112,7 @@ document.addEventListener("DOMContentLoaded",()=>{
  $("adminLoginForm").addEventListener("submit",login);
  $("adminLogout").addEventListener("click",logout);
  $("adminStatusFilter").addEventListener("change",loadRequests);
- if(token()){showPanel(true);loadRequests()}else showPanel(false);
+ $("refreshRooms").addEventListener("click",loadRoomMonitor);$("refreshAudit").addEventListener("click",loadAudit);
+ if(token()){showPanel(true);loadRequests();loadRoomMonitor();loadAudit()}else showPanel(false);
 });
 })();
