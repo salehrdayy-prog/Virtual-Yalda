@@ -55,5 +55,29 @@ async function readAll(){
  }catch(error){$("notificationsStatus").textContent=error.message||"درخواست انجام نشد."}
  finally{busy=false;$("readAllButton").disabled=false}
 }
-document.addEventListener("DOMContentLoaded",()=>{$("readAllButton").addEventListener("click",readAll);load()});
+
+async function loadPreferences(){
+ try{
+  const response=await fetch(API+"/api/notifications/preferences",{headers:{Authorization:"Bearer "+token()},cache:"no-store"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success)throw new Error(data.message||"تنظیمات اعلان‌ها دریافت نشد.");
+  const p=data.preferences;
+  $("prefInApp").checked=Boolean(p.inAppEnabled);$("prefSound").checked=Boolean(p.soundEnabled);
+  $("prefRooms").checked=Boolean(p.roomUpdatesEnabled);$("prefProfile").checked=Boolean(p.profileActivityEnabled);
+  $("prefAds").checked=Boolean(p.advertisingEnabled);$("prefSystem").checked=Boolean(p.systemAnnouncementsEnabled);
+ }catch(error){$("notificationsStatus").textContent=error.message||"تنظیمات اعلان‌ها دریافت نشد."}
+}
+async function savePreferences(){
+ const button=$("savePreferences");button.disabled=true;
+ const payload={inAppEnabled:$("prefInApp").checked,soundEnabled:$("prefSound").checked,roomUpdatesEnabled:$("prefRooms").checked,profileActivityEnabled:$("prefProfile").checked,advertisingEnabled:$("prefAds").checked,systemAnnouncementsEnabled:$("prefSystem").checked};
+ try{
+  const response=await fetch(API+"/api/notifications/preferences",{method:"PUT",headers:{Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success)throw new Error(data.message||"ذخیره تنظیمات ممکن نشد.");
+  $("notificationsStatus").textContent=data.message||"تنظیمات ذخیره شد.";
+ }catch(error){$("notificationsStatus").textContent=error.message||"ذخیره تنظیمات ممکن نشد."}
+ finally{button.disabled=false}
+}
+
+document.addEventListener("DOMContentLoaded",()=>{$("readAllButton").addEventListener("click",readAll);$("savePreferences").addEventListener("click",savePreferences);load();loadPreferences()});
 })();
