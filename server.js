@@ -180,6 +180,96 @@ app.post("/api/auth/blogger/login", bloggerAuthLimit, async (req, res) => {
   }
 });
 
+
+function signGuestAccountToken(user) {
+  return jwt.sign(
+    {
+      sub: crypto.randomUUID(),
+      accountId: String(user.id),
+      role: "guest",
+      displayName: user.display_name,
+      username: user.username
+    },
+    JWT_SECRET,
+    { expiresIn: TOKEN_TTL, issuer: "virtual-yalda", audience: "virtual-yalda-users" }
+  );
+}
+app.post("/api/auth/guest/register", bloggerAuthLimit, async (req, res) => {
+  const username = String(req.body && req.body.username || "").trim();
+  const displayName = cleanDisplayName(req.body && req.body.displayName).slice(0, 60);
+  const password = String(req.body && req.body.password || "");
+  if (!/^@[A-Za-z0-9_]{4,31}$/.test(username)) return res.status(400).json({ success: false, message: "نام کاربری باید با @ شروع شود و حداقل ۵ نویسه داشته باشد." });
+  if (displayName.length < 2) return res.status(400).json({ success: false, message: "نام نمایشی باید حداقل ۲ نویسه داشته باشد." });
+  if (password.length < 8 || password.length > 128) return res.status(400).json({ success: false, message: "رمز عبور باید بین ۸ تا ۱۲۸ نویسه باشد." });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const exists = await client.query("SELECT id FROM users WHERE LOWER(username) = LOWER($1) LIMIT 1", [username]);
+    if (exists.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ success: false, message: "این نام کاربری قبلاً ثبت شده است." });
+    }
+    const salt = crypto.randomBytes(16).toString("hex");
+    const hash = (await derivePassword(password, salt)).toString("hex");
+    const created = await client.query(
+      "INSERT INTO users (username, password_hash, display_name) VALUES ($1, $2, $3) RETURNING id, username, display_name",
+      [username, "scrypt$" + salt + "$" + hash, displayName]
+    );
+    const user = created.rows[0];
+    await client.query("INSERT INTO user_roles (user_id, role, status) VALUES ($1, 'guest', 'active')", [user.id]);
+    await client.query("INSERT INTO user_profiles (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING", [user.id]);
+    await client.query("COMMIT");
+    await pool.query("UPDATE users SET last_login_at = NOW(), last_activity_at = NOW() WHERE id = $1", [user.id]);
+    res.status(201).json({
+      success: true,
+      message: "حساب مهمان ساخته شد.",
+      token: signGuestAccountToken(user),
+      user: { id: user.id, username: user.username, displayName: user.display_name, role: "guest" }
+    });
+  } catch (error) {
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    console.error("Guest registration failed:", error.message);
+    res.status(503).json({ success: false, message: "ثبت‌نام مهمان فعلاً ممکن نیست؛ کمی بعد دوباره تلاش کن." });
+  } finally {
+    if (client) client.release();
+  }
+});
+app.post("/api/auth/guest/login", bloggerAuthLimit, async (req, res) => {
+  const username = String(req.body && req.body.username || "").trim();
+  const password = String(req.body && req.body.password || "");
+  if (!/^@[A-Za-z0-9_]{4,31}$/.test(username) || password.length < 1 || password.length > 128) {
+    return res.status(400).json({ success: false, message: "نام کاربری یا رمز عبور معتبر نیست." });
+  }
+  try {
+    const result = await pool.query(
+      "SELECT u.id, u.username, u.display_name, u.password_hash FROM users u JOIN user_roles r ON r.user_id = u.id AND r.role = 'guest' AND r.status = 'active' WHERE LOWER(u.username) = LOWER($1) AND u.account_status = 'active' LIMIT 1",
+      [username]
+    );
+    const user = result.rows[0];
+    if (!user || !String(user.password_hash).startsWith("scrypt$")) {
+      return res.status(401).json({ success: false, message: "نام کاربری یا رمز عبور اشتباه است." });
+    }
+    const parts = user.password_hash.split("$");
+    if (parts.length !== 3) return res.status(401).json({ success: false, message: "نام کاربری یا رمز عبور اشتباه است." });
+    const expected = Buffer.from(parts[2], "hex");
+    const actual = await derivePassword(password, parts[1]);
+    if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+      return res.status(401).json({ success: false, message: "نام کاربری یا رمز عبور اشتباه است." });
+    }
+    await pool.query("UPDATE users SET last_login_at = NOW(), last_activity_at = NOW() WHERE id = $1", [user.id]);
+    res.json({
+      success: true,
+      message: "ورود موفق بود.",
+      token: signGuestAccountToken(user),
+      user: { id: user.id, username: user.username, displayName: user.display_name, role: "guest" }
+    });
+  } catch (error) {
+    console.error("Guest login failed:", error.message);
+    res.status(503).json({ success: false, message: "ورود مهمان فعلاً ممکن نیست؛ کمی بعد دوباره تلاش کن." });
+  }
+});
+
 const presenceRateLimit = rateLimit({ windowMs: 60 * 1000, limit: 90, standardHeaders: "draft-7", legacyHeaders: false });
 app.post("/api/presence/heartbeat", presenceRateLimit, async (req, res) => {
   const visitorId = String(req.body && req.body.visitorId || "");
@@ -222,7 +312,9 @@ app.get("/api/me", authenticate, (req, res) => {
   res.json({
     success: true,
     user: {
-      id: req.user.sub,
+      id: req.user.accountId || req.user.sub,
+      sessionId: req.user.sub,
+      username: req.user.username || null,
       displayName: req.user.displayName,
       role: req.user.role || "guest"
     }
