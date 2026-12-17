@@ -668,12 +668,14 @@ app.post("/api/creator/rooms/:roomId/livekit-token", authenticate, requireBlogge
 
 const guestRoomLimit = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false });
 function requireGuest(req, res, next) {
-  if (!req.user || req.user.role !== "guest" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(req.user.sub || ""))) {
-    return res.status(403).json({ success: false, message: "برای ورود به اتاق باید با حساب مهمان وارد شده باشی." });
+  if (!req.user || req.user.role !== "guest" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(req.user.sub || "")) ||
+      !/^\d+$/.test(String(req.user.accountId || ""))) {
+    return res.status(403).json({ success: false, message: "برای ورود به اتاق باید با حساب مهمان ثبت‌نام‌شده وارد شده باشی." });
   }
   next();
 }
-app.get("/api/rooms/live", authenticate, requireGuest, guestRoomLimit, async (_req, res) => {
+app.get("/api/rooms/live", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT r.id, r.room_type AS "roomType", r.title, r.description,
@@ -683,14 +685,17 @@ app.get("/api/rooms/live", authenticate, requireGuest, guestRoomLimit, async (_r
               r.host_return_deadline AS "hostReturnDeadline",
               (r.status = 'live' AND r.host_return_deadline IS NOT NULL AND r.host_return_deadline > NOW()) AS "hostAway",
               (r.status = 'live' AND r.guest_entry_open = TRUE AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW())) AS "canJoin",
-              u.display_name AS "creatorName"
+              u.display_name AS "creatorName",
+              EXISTS (SELECT 1 FROM creator_live_guest_participants gp WHERE gp.room_id = r.id AND gp.account_id = $1) AS "hasParticipated",
+              EXISTS (SELECT 1 FROM creator_live_room_feedback f WHERE f.room_id = r.id AND f.guest_user_id = $1) AS "hasRated"
        FROM creator_live_rooms r
        JOIN users u ON u.id = r.creator_user_id
        WHERE (r.status = 'live' AND r.guest_entry_open = TRUE)
           OR r.status IN ('ended', 'cancelled')
        ORDER BY CASE WHEN r.status = 'live' THEN 0 ELSE 1 END,
                 r.started_at DESC NULLS LAST, r.ended_at DESC NULLS LAST
-       LIMIT 60`
+       LIMIT 60`,
+      [req.user.accountId]
     );
     res.json({ success: true, rooms: result.rows });
   } catch (error) {
@@ -743,11 +748,12 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
     }
     joinStage = "save_guest_participant";
     await client.query(
-      `INSERT INTO creator_live_guest_participants (room_id, guest_id, display_name, joined_at, last_seen_at, left_at)
-       VALUES ($1, $2, $3, NOW(), NOW(), NULL)
+      `INSERT INTO creator_live_guest_participants (room_id, guest_id, account_id, display_name, joined_at, last_seen_at, left_at, seat_reserved_until)
+       VALUES ($1, $2, $3, $4, NOW(), NOW(), NULL, NULL)
        ON CONFLICT (room_id, guest_id) DO UPDATE
-       SET display_name = EXCLUDED.display_name, last_seen_at = NOW(), left_at = NULL, seat_reserved_until = NULL`,
-      [roomId, req.user.sub, cleanDisplayName(req.user.displayName)]
+       SET account_id = EXCLUDED.account_id, display_name = EXCLUDED.display_name,
+           last_seen_at = NOW(), left_at = NULL, seat_reserved_until = NULL`,
+      [roomId, req.user.sub, req.user.accountId, cleanDisplayName(req.user.displayName)]
     );
     joinStage = "commit_guest_participant";
     await client.query("COMMIT");
@@ -804,6 +810,23 @@ app.post("/api/rooms/:roomId/heartbeat", authenticate, requireGuest, guestRoomLi
     res.status(503).json({ success: false, message: "ثبت وضعیت حضور ممکن نشد." });
   }
 });
+app.post("/api/rooms/:roomId/feedback", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  const rating = Number(req.body && req.body.rating);
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return res.status(400).json({ success: false, message: "امتیاز باید بین ۱ تا ۵ باشد." });
+  try {
+    const room = await pool.query("SELECT r.id, r.creator_user_id AS creator_user_id FROM creator_live_rooms r JOIN creator_live_guest_participants p ON p.room_id = r.id WHERE r.id = $1 AND r.status IN ('ended', 'cancelled') AND p.account_id = $2 LIMIT 1", [roomId, req.user.accountId]);
+    if (!room.rowCount) return res.status(404).json({ success: false, message: "این اتاق بسته‌شده در سابقه حضور تو پیدا نشد." });
+    await pool.query("INSERT INTO creator_live_room_feedback (room_id, guest_user_id, creator_user_id, rating) VALUES ($1, $2, $3, $4) ON CONFLICT (room_id, guest_user_id) DO UPDATE SET rating = EXCLUDED.rating, created_at = NOW()", [roomId, req.user.accountId, room.rows[0].creator_user_id, rating]);
+    await pool.query("INSERT INTO app_notifications (user_id, category, title, body, action_url) VALUES ($1, 'room_feedback', 'امتیاز جدید برای اتاقت', $2, 'creator-dashboard.html')", [room.rows[0].creator_user_id, req.user.displayName + " به اتاقت امتیاز داد."]);
+    res.json({ success: true, message: "امتیازت ثبت شد. ممنون از بازخوردت!" });
+  } catch (error) {
+    console.error("Room feedback failed:", error.message);
+    res.status(503).json({ success: false, message: "ثبت امتیاز ممکن نشد." });
+  }
+});
+
 app.post("/api/rooms/:roomId/leave", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   try {
     await pool.query(
