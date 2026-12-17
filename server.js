@@ -294,13 +294,49 @@ app.post("/api/presence/heartbeat", presenceRateLimit, async (req, res) => {
   }
 });
 
-app.post("/api/advertising/requests", rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: "draft-7", legacyHeaders: false }), async (req, res) => {
+app.post("/api/auth/advertiser/activate", authenticate, bloggerAuthLimit, async (req, res) => {
+  const accountId = String(req.user.accountId || "");
+  const brandName = String(req.body && req.body.brandName || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F<>]/g, "").trim().slice(0, 120);
+  if (req.user.role !== "guest" || !/^\d+$/.test(accountId)) return res.status(403).json({ success: false, message: "برای فعال‌کردن پنل تبلیغ‌کننده ابتدا با حساب مهمان ثبت‌نام‌شده وارد شو." });
+  if (brandName.length < 2) return res.status(400).json({ success: false, message: "نام برند یا کسب‌وکار باید حداقل ۲ نویسه باشد." });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const account = await client.query("SELECT id FROM users WHERE id = $1 AND account_status = 'active' FOR UPDATE", [accountId]);
+    if (!account.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({ success: false, message: "حساب کاربری فعال پیدا نشد." }); }
+    const role = await client.query("SELECT id FROM user_roles WHERE user_id = $1 AND role = 'advertiser' LIMIT 1", [accountId]);
+    if (role.rowCount) {
+      await client.query("UPDATE user_roles SET status = 'active', updated_at = NOW() WHERE id = $1", [role.rows[0].id]);
+    } else {
+      await client.query("INSERT INTO user_roles (user_id, role, status) VALUES ($1, 'advertiser', 'active')", [accountId]);
+    }
+    await client.query(
+      "INSERT INTO advertiser_profiles (user_id, brand_name) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET brand_name = EXCLUDED.brand_name, updated_at = NOW()",
+      [accountId, brandName]
+    );
+    await client.query("COMMIT");
+    res.json({ success: true, message: "حساب تبلیغ‌کننده به همین حساب کاربری اضافه شد.", brandName });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Advertiser activation failed:", error.message);
+    res.status(503).json({ success: false, message: "فعال‌سازی پنل تبلیغ‌کننده انجام نشد." });
+  } finally {
+    client.release();
+  }
+});
+
+
+app.post("/api/advertising/requests", authenticate, rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: "draft-7", legacyHeaders: false }), async (req, res) => {
   const contactName = String(req.body && req.body.contactName || "").trim().slice(0, 80);
   const contact = String(req.body && req.body.contact || "").trim().slice(0, 120);
   const details = String(req.body && req.body.details || "").trim().slice(0, 1200);
+  const accountId = String(req.user.accountId || "");
+  if (req.user.role !== "guest" || !/^\d+$/.test(accountId)) return res.status(403).json({ success: false, message: "برای ارسال درخواست تبلیغ باید با حساب ثبت‌نام‌شده وارد شوی." });
   if (contactName.length < 2 || contact.length < 3 || details.length < 10) return res.status(400).json({ success: false, message: "لطفاً همه فیلدها را کامل و درست وارد کن." });
   try {
-    await pool.query(`INSERT INTO virtual_yalda.advertising_requests (contact_name, contact, details) VALUES ($1, $2, $3)`, [contactName, contact, details]);
+    const advertiser = await pool.query("SELECT 1 FROM user_roles WHERE user_id = $1 AND role = 'advertiser' AND status = 'active' LIMIT 1", [accountId]);
+    if (!advertiser.rowCount) return res.status(403).json({ success: false, message: "ابتدا پنل تبلیغ‌کننده را با همین حساب فعال کن." });
+    await pool.query("INSERT INTO virtual_yalda.advertising_requests (advertiser_user_id, contact_name, contact, details) VALUES ($1, $2, $3, $4)", [accountId, contactName, contact, details]);
     res.status(201).json({ success: true, message: "درخواست تبلیغ ثبت شد و برای بررسی مدیریت ذخیره شد." });
   } catch (error) {
     console.error("Advertising request failed:", error.message);
