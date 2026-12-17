@@ -13,7 +13,7 @@ let busy = false;
 let hostHeartbeatTimer = null;
 let hostDisconnectSent = false;
 let chatTimer = null;
-let chatNewestId = 0;
+let chatSeenIds = new Set();
 let roomChatEnabled = true;
 
 
@@ -62,19 +62,18 @@ async function notifyHostDisconnect() {
 function renderRoomChat(messages){
  const box=$("roomChatMessages");if(!box)return;
  for(const item of messages||[]){
-  const id=Number(item.id);if(!Number.isFinite(id)||id<=chatNewestId)continue;
+  const id=String(item.id||"");if(!id||chatSeenIds.has(id))continue;chatSeenIds.add(id);
   const article=document.createElement("article");article.className="room-chat-message";
   const name=document.createElement("strong");name.textContent=item.displayName||"شرکت‌کننده";
   const body=document.createElement("span");body.textContent=item.messageText||"";
-  article.append(name,body);box.append(article);chatNewestId=Math.max(chatNewestId,id);
+  article.append(name,body);box.append(article);
  }
  box.scrollTop=box.scrollHeight;
 }
 async function loadRoomChat(){
  if(!room)return;
  try{
-  const query=chatNewestId?"?afterId="+encodeURIComponent(String(chatNewestId)):"";
-  const response=await fetch(API+"/api/rooms/"+encodeURIComponent(roomId)+"/chat"+query,{headers:{Authorization:"Bearer "+getToken()},cache:"no-store"});
+  const response=await fetch(API+"/api/rooms/"+encodeURIComponent(roomId)+"/chat",{headers:{Authorization:"Bearer "+getToken()},cache:"no-store"});
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.success)throw new Error(data.message||"گفت‌وگوی اتاق در دسترس نیست.");
   $("roomChatPanel").hidden=false;roomChatEnabled=Boolean(data.chatEnabled);
@@ -259,7 +258,7 @@ async function connect() {
 
     updateRoomPresentation();
     startHostHeartbeat();
-    chatNewestId = 0;
+    chatSeenIds = new Set();
     loadRoomChat();
     clearInterval(chatTimer);
     chatTimer = setInterval(loadRoomChat, 5000);
