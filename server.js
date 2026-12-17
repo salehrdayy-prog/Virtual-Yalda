@@ -299,8 +299,9 @@ app.post("/api/auth/advertiser/activate", authenticate, bloggerAuthLimit, async 
   const brandName = String(req.body && req.body.brandName || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F<>]/g, "").trim().slice(0, 120);
   if (req.user.role !== "guest" || !/^\d+$/.test(accountId)) return res.status(403).json({ success: false, message: "برای فعال‌کردن پنل تبلیغ‌کننده ابتدا با حساب مهمان ثبت‌نام‌شده وارد شو." });
   if (brandName.length < 2) return res.status(400).json({ success: false, message: "نام برند یا کسب‌وکار باید حداقل ۲ نویسه باشد." });
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query("BEGIN");
     const account = await client.query("SELECT id FROM users WHERE id = $1 AND account_status = 'active' FOR UPDATE", [accountId]);
     if (!account.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({ success: false, message: "حساب کاربری فعال پیدا نشد." }); }
@@ -321,7 +322,7 @@ app.post("/api/auth/advertiser/activate", authenticate, bloggerAuthLimit, async 
     console.error("Advertiser activation failed:", error.message);
     res.status(503).json({ success: false, message: "فعال‌سازی پنل تبلیغ‌کننده انجام نشد." });
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 
