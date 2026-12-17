@@ -1237,7 +1237,7 @@ app.get("/api/rooms/:roomId/permissions", authenticate, requireGuest, guestRoomL
   const roomId = String(req.params.roomId || "");
   if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
   try {
-    const result = await pool.query("SELECT microphone_allowed AS \"microphoneAllowed\", camera_allowed AS \"cameraAllowed\", chat_restricted AS \"chatRestricted\", stage_status AS \"stageStatus\" FROM creator_live_room_participants WHERE room_id = $1 AND user_id = $2 AND left_at IS NULL LIMIT 1", [roomId, req.user.accountId]);
+    const result = await pool.query("SELECT microphone_allowed AS \"microphoneAllowed\", camera_allowed AS \"cameraAllowed\", chat_restricted AS \"chatRestricted\", stage_status AS \"stageStatus\" FROM creator_live_room_participants WHERE room_id = $1 AND user_id = $2 AND left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds' LIMIT 1", [roomId, req.user.accountId]);
     if (!result.rowCount) return res.status(404).json({ success: false, message: "عضویت فعال در این اتاق پیدا نشد." });
     res.json({ success: true, permissions: result.rows[0] });
   } catch (error) {
@@ -1249,7 +1249,7 @@ app.post("/api/rooms/:roomId/stage-request", authenticate, requireGuest, guestRo
   const roomId = String(req.params.roomId || "");
   if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
   try {
-    const participant = await pool.query("SELECT p.id, r.status FROM creator_live_room_participants p JOIN creator_live_rooms r ON r.id = p.room_id WHERE p.room_id = $1 AND p.user_id = $2 AND p.participant_role = 'guest' AND p.left_at IS NULL AND r.status = 'live' LIMIT 1", [roomId, req.user.accountId]);
+    const participant = await pool.query("SELECT p.id, r.status FROM creator_live_room_participants p JOIN creator_live_rooms r ON r.id = p.room_id WHERE p.room_id = $1 AND p.user_id = $2 AND p.participant_role = 'guest' AND p.left_at IS NULL AND p.last_seen_at > NOW() - INTERVAL '60 seconds' AND r.status = 'live' LIMIT 1", [roomId, req.user.accountId]);
     if (!participant.rowCount) return res.status(403).json({ success: false, message: "برای درخواست صحبت باید ابتدا وارد اتاق شوی." });
     const existing = await pool.query("SELECT id FROM creator_live_stage_requests WHERE room_id = $1 AND user_id = $2 AND status = 'pending' LIMIT 1", [roomId, req.user.accountId]);
     if (existing.rowCount) return res.json({ success: true, message: "درخواست صحبتت از قبل در صف است.", requestId: existing.rows[0].id });
