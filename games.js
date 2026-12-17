@@ -51,7 +51,7 @@ hard:[["۲، ۶، ۱۲، ۲۰، ۳۰، ؟",["۴۲","۴۰","۴۴","۴۸"],0],["۱
 };
 const words={easy:[["تارنا","انار"],["داوه","هوا"],["بش","شب"],["باکت","کتاب"]],medium:[["فحاظ","حافظ"],["ماتسز","زمستان"],["دروخ","خورد"],["دیرما","امید"]],hard:[["بلاقنا","انقلاب"],["یگدزنا","زندگی"],["رواش","شعرو؟"],["تسار","ستاره"]]};
 const seqWord={easy:[["رانا","انار"],["بش","شب"],["باکت","کتاب"],["وتت","توت"]],medium:[["فحاظ","حافظ"],["ماتسزن","زمستان"],["دروخ","خورد"],["ربص","صبر"]],hard:[["بلاقنا","انقلاب"],["یگدزن","زندگی"],["تارهس","ستاره"]]};
-let mode="quiz",difficulty="easy",index=0,score=0,locked=false,round=[],timer=null,timeLeft=0,first=null,matched=0,moves=0,memory=[];
+let mode="quiz",difficulty="easy",index=0,score=0,locked=false,round=[],timer=null,timeLeft=0,first=null,matched=0,moves=0,memory=[],roundStartedAt=Date.now(),memorySaved=false;
 const labels={quiz:"مسابقه اطلاعات",riddle:"چیستان",truth:"درست یا نادرست",sequence:"الگویابی"};
 function records(){try{return JSON.parse(localStorage.getItem(STORE)||"{}")}catch{return {}}}
 function saveRecord(key,value){const all=records();all[key]=Math.max(Number(all[key]||0),value);localStorage.setItem(STORE,JSON.stringify(all))}
@@ -59,8 +59,8 @@ function key(){return mode+"_"+difficulty}
 function stopTimer(){if(timer){clearInterval(timer);timer=null}}
 function shuffle(a){return [...a].sort(()=>Math.random()-.5)}
 function showTabs(){document.querySelectorAll(".game-tab").forEach(b=>b.classList.toggle("active",b.dataset.game===mode));document.querySelectorAll(".difficulty-btn").forEach(b=>b.classList.toggle("active",b.dataset.difficulty===difficulty))}
-function setMode(m){mode=m;showTabs();start()}
-function start(){stopTimer();if(mode==="memory")return startMemory();index=0;score=0;locked=false;
+function setMode(m){mode=m;showTabs();start();loadLeaderboard()}
+function start(){stopTimer();roundStartedAt=Date.now();memorySaved=false;if(mode==="memory")return startMemory();index=0;score=0;locked=false;
  if(mode==="word"){round=shuffle(seqWord[difficulty]).slice(0,difficulty==="hard"?3:4);drawWord();return}
  round=shuffle(banks[mode][difficulty]).slice(0,mode==="quiz"&&difficulty==="hard"?10:mode==="quiz"?5:mode==="riddle"&&difficulty==="hard"?4:5);drawQuestion()}
 function drawQuestion(){
@@ -74,12 +74,60 @@ function drawQuestion(){
 function choose(choice,button,correct,expired=false){if(locked)return;locked=true;stopTimer();const bs=[...$("gamePanel").querySelectorAll(".answer-btn")];bs.forEach((b,i)=>{b.disabled=true;if(i===correct)b.classList.add("correct")});
  const good=choice===correct;if(good){score+=difficulty==="hard"?3:difficulty==="medium"?2:1;$("feedback").textContent="درست است! امتیاز گرفتی."}else{$("feedback").textContent=expired?"زمان تمام شد!":"پاسخ درست مشخص شد؛ دفعه بعد بهتر می‌شود." ;if(button)button.classList.add("wrong")}
  const next=document.createElement("button");next.className="game-action";next.textContent=index===round.length-1?"دیدن نتیجه":"مرحله بعد";next.onclick=()=>{index++;locked=false;drawQuestion()};$("gamePanel").append(next)}
-function finish(){stopTimer();saveRecord(key(),score);$("gamePanel").innerHTML='<div class="game-result"><h2>چالش تمام شد! 🏆</h2><strong>'+score+' امتیاز</strong><p>رکورد این سطح: '+records()[key()]+'</p><p>سطح دشواری: '+({easy:"آسان",medium:"متوسط",hard:"سخت"}[difficulty])+'</p><button class="game-action" id="again">تکرار چالش</button></div>';$("again").onclick=start}
+function finish(){stopTimer();saveRecord(key(),score);saveGameResult(score);$("gamePanel").innerHTML='<div class="game-result"><h2>چالش تمام شد! 🏆</h2><strong>'+score+' امتیاز</strong><p>رکورد این سطح: '+records()[key()]+'</p><p>سطح دشواری: '+({easy:"آسان",medium:"متوسط",hard:"سخت"}[difficulty])+'</p><button class="game-action" id="shareResult">اشتراک نتیجه</button><button class="game-action" id="again">تکرار چالش</button><p id="gameSaveStatus" class="game-feedback">در حال ذخیره رکورد...</p></div>';$("again").onclick=start;$("shareResult").onclick=()=>shareGameResult(score);loadLeaderboard()}
 function drawWord(){if(index>=round.length){finish();return}const item=round[index],scrambled=shuffle([...item[0]]).join("‌");$("gamePanel").innerHTML='<div class="game-meta"><span>کلمه '+(index+1)+' از '+round.length+'</span><span>امتیاز: '+score+'</span></div><h2>کلمه‌سازی | سطح '+difficulty+'</h2><div class="challenge-banner">حروف را مرتب کن و واژه درست را بنویس. برای پاسخ درست در سطح سخت ۳ امتیاز می‌گیری.</div><p class="game-question" style="text-align:center;font-size:27px;letter-spacing:5px"></p><div class="word-area"><input class="word-input" id="wordAnswer" autocomplete="off" placeholder="پاسخ را بنویس..."><button class="game-action" id="wordSubmit" style="margin:0">بررسی</button></div><p class="game-feedback" id="feedback"></p>';$("gamePanel").querySelector(".game-question").textContent=scrambled;
  const submit=()=>{if(locked)return;const value=$("wordAnswer").value.trim().replace(/\s/g,"");locked=true;const correct=item[1];if(value===correct){score+=difficulty==="hard"?3:difficulty==="medium"?2:1;$("feedback").textContent="آفرین! پاسخ درست است."}else{$("feedback").textContent="پاسخ درست: "+correct}const b=document.createElement("button");b.className="game-action";b.textContent=index===round.length-1?"دیدن نتیجه":"کلمه بعدی";b.onclick=()=>{index++;locked=false;drawWord()};$("gamePanel").append(b)};$("wordSubmit").onclick=submit;$("wordAnswer").addEventListener("keydown",e=>{if(e.key==="Enter")submit()})}
-function startMemory(){stopTimer();const symbols=["🍉","🍎","🌰","🕯️","📚","⭐","🍇","🎁","🍊","🧿"];const count=difficulty==="hard"?10:difficulty==="medium"?8:6;memory=shuffle([...symbols.slice(0,count),...symbols.slice(0,count)]);first=null;matched=0;moves=0;
+function startMemory(){stopTimer();roundStartedAt=Date.now();memorySaved=false;const symbols=["🍉","🍎","🌰","🕯️","📚","⭐","🍇","🎁","🍊","🧿"];const count=difficulty==="hard"?10:difficulty==="medium"?8:6;memory=shuffle([...symbols.slice(0,count),...symbols.slice(0,count)]);first=null;matched=0;moves=0;
  $("gamePanel").innerHTML='<div class="game-meta"><span>حرکت‌ها: <b id="moves">0</b></span><span>جفت‌ها: <b id="pairs">0 از '+count+'</b></span><span>رکورد: '+(records()[key()]||0)+'</span></div><h2>بازی حافظه | سطح '+({easy:"آسان",medium:"متوسط",hard:"سخت"}[difficulty])+'</h2><p>جفت کارت‌ها را پیدا کن؛ در سطح سخت کارت‌های بیشتری وجود دارد.</p><div class="memory-grid" id="memoryGrid"></div><p class="game-feedback" id="memoryFeedback"></p><button class="game-action" id="memoryRestart">شروع دوباره</button>';
  memory.forEach(symbol=>{const b=document.createElement("button");b.className="memory-card";b.textContent="؟";b.dataset.symbol=symbol;b.onclick=()=>flip(b);$("memoryGrid").append(b)});$("memoryRestart").onclick=startMemory}
-function flip(card){if(card.classList.contains("open")||card.classList.contains("matched")||first?.busy)return;card.textContent=card.dataset.symbol;card.classList.add("open");if(!first){first=card;return}moves++;$("moves").textContent=String(moves);if(first.dataset.symbol===card.dataset.symbol){first.classList.add("matched");card.classList.add("matched");first=null;matched++;$("pairs").textContent=matched+" از "+memory.length/2;if(matched===memory.length/2){const points=Math.max(0,200-moves*5);saveRecord(key(),points);$("memoryFeedback").textContent="همه جفت‌ها پیدا شد! امتیاز: "+points+" | رکورد: "+records()[key()]}}else{const previous=first;first={busy:true};setTimeout(()=>{previous.textContent="؟";card.textContent="؟";previous.classList.remove("open");card.classList.remove("open");first=null},650)}}
-document.addEventListener("DOMContentLoaded",()=>{document.querySelectorAll(".game-tab").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.game)));document.querySelectorAll(".difficulty-btn").forEach(b=>b.addEventListener("click",()=>{difficulty=b.dataset.difficulty;showTabs();start()}));showTabs();start()});
+function flip(card){if(card.classList.contains("open")||card.classList.contains("matched")||first?.busy)return;card.textContent=card.dataset.symbol;card.classList.add("open");if(!first){first=card;return}moves++;$("moves").textContent=String(moves);if(first.dataset.symbol===card.dataset.symbol){first.classList.add("matched");card.classList.add("matched");first=null;matched++;$("pairs").textContent=matched+" از "+memory.length/2;if(matched===memory.length/2){const points=Math.max(0,200-moves*5);saveRecord(key(),points);if(!memorySaved){memorySaved=true;saveGameResult(points)}$("memoryFeedback").textContent="همه جفت‌ها پیدا شد! امتیاز: "+points+" | رکورد: "+records()[key()];const share=document.createElement("button");share.className="game-action";share.textContent="اشتراک نتیجه";share.onclick=()=>shareGameResult(points);$("gamePanel").append(share);loadLeaderboard()}}else{const previous=first;first={busy:true};setTimeout(()=>{previous.textContent="؟";card.textContent="؟";previous.classList.remove("open");card.classList.remove("open");first=null},650)}}
+
+async function saveGameResult(finalScore){
+ const api=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\/+$/,"");
+ const token=localStorage.getItem("virtual_yalda_token")||"";
+ if(!api||!token)return;
+ const durationSeconds=Math.max(0,Math.floor((Date.now()-roundStartedAt)/1000));
+ try{
+  const response=await fetch(api+"/api/games/results",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({gameKey:mode,difficulty:difficulty,score:finalScore,durationSeconds:durationSeconds})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success)throw new Error(data.message||"ذخیره آنلاین رکورد ممکن نشد.");
+  const status=document.getElementById("gameSaveStatus");
+  if(status)status.textContent="رکوردت در حساب کاربری ذخیره شد.";
+  loadLeaderboard();
+ }catch(error){
+  const status=document.getElementById("gameSaveStatus");
+  if(status)status.textContent=error.message||"ذخیره آنلاین رکورد ممکن نشد.";
+ }
+}
+async function loadLeaderboard(){
+ const panel=document.getElementById("leaderboardList");
+ if(!panel)return;
+ const api=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\/+$/,"");
+ const token=localStorage.getItem("virtual_yalda_token")||"";
+ if(!api||!token){panel.textContent="برای دیدن رتبه‌بندی آنلاین وارد حساب شو.";return}
+ try{
+  const response=await fetch(api+"/api/games/leaderboard?gameKey="+encodeURIComponent(mode)+"&difficulty="+encodeURIComponent(difficulty),{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success)throw new Error(data.message||"دریافت رتبه‌بندی ممکن نشد.");
+  panel.replaceChildren();
+  if(!data.leaderboard.length){panel.textContent="هنوز رکوردی برای این بازی ثبت نشده است.";return}
+  data.leaderboard.slice(0,10).forEach((item,index)=>{
+   const row=document.createElement("div");row.className="leaderboard-row";
+   const rank=document.createElement("strong");rank.textContent=String(index+1);
+   const name=document.createElement("span");name.textContent=item.displayName||"بازیکن";
+   const score=document.createElement("b");score.textContent=String(Number(item.bestScore))+" امتیاز";
+   row.append(rank,name,score);panel.append(row);
+  });
+ }catch(error){panel.textContent=error.message||"رتبه‌بندی در دسترس نیست."}
+}
+async function shareGameResult(finalScore){
+ const text="من در بازی "+labels[mode]+" سطح "+({easy:"آسان",medium:"متوسط",hard:"سخت"}[difficulty])+" شب یلدای مجازی "+finalScore+" امتیاز گرفتم!";
+ try{
+  if(navigator.share){await navigator.share({title:"نتیجه بازی یلدایی",text:text});}
+  else if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(text);const status=document.getElementById("gameSaveStatus");if(status)status.textContent="نتیجه کپی شد؛ می‌توانی آن را به اشتراک بگذاری.";}
+  else {const status=document.getElementById("gameSaveStatus");if(status)status.textContent=text;}
+ }catch(error){if(error.name!=="AbortError"){const status=document.getElementById("gameSaveStatus");if(status)status.textContent="اشتراک‌گذاری انجام نشد."}}
+}
+
+document.addEventListener("DOMContentLoaded",()=>{document.querySelectorAll(".game-tab").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.game)));document.querySelectorAll(".difficulty-btn").forEach(b=>b.addEventListener("click",()=>{difficulty=b.dataset.difficulty;showTabs();start();loadLeaderboard()}));showTabs();start();loadLeaderboard()});
 })();
