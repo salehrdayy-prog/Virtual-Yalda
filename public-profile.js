@@ -33,7 +33,7 @@ function render(profileData,comments){
 }
 async function load(){
  if(!API||!token()||!username){location.replace("index.html");return}
- try{const data=await request("/api/profiles/"+encodeURIComponent(username));render(data.profile,data.comments);if(data.profile.isPrivate)status("این حساب پروفایل خود را خصوصی کرده است.");}
+ try{const data=await request("/api/profiles/"+encodeURIComponent(username));data.profile.isFavorite=Boolean(data.isFavorite);data.profile.isOwner=Boolean(data.isOwner);render(data.profile,data.comments);if(data.profile.isPrivate)status("این حساب پروفایل خود را خصوصی کرده است.");}
  catch(error){status(error.message||"پروفایل بارگذاری نشد.");$("publicDisplayName").textContent="پروفایل در دسترس نیست"}
 }
 async function react(reaction){
