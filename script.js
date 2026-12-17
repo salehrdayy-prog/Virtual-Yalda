@@ -204,9 +204,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const existingUser = storedUser();
   const existingToken = localStorage.getItem(TOKEN_KEY);
   if (existingUser && existingToken) {
-    const destination = existingUser.role === "blogger" ? "creator-dashboard.html" : "dashboard.html";
-    window.location.replace(new URL(destination, window.location.href).href);
-    return;
+    const legacyGuest = existingUser.role === "guest" && (!existingUser.id || !existingUser.username);
+    if (legacyGuest) {
+      clearSession();
+    } else {
+      const destination = existingUser.role === "blogger" ? "creator-dashboard.html" : "dashboard.html";
+      window.location.replace(new URL(destination, window.location.href).href);
+      return;
+    }
   }
   startPresence();
 });
