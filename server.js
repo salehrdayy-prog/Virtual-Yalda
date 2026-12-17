@@ -396,6 +396,8 @@ app.get("/api/profiles/:username", authenticate, async (req, res) => {
     ]);
     if (!profile.showBiography) profile.biography = null;
     if (!profile.showInterests) profile.interests = [];
+    if (!profile.showBiography) profile.biography = null;
+    if (!profile.showInterests) profile.interests = [];
     res.json({ success: true, profile, comments: profile.commentsEnabled ? comments.rows : [], reactions: reactions.rows, isFavorite: Boolean(favorite.rowCount), isOwner });
   } catch (error) {
     console.error("Public profile read failed:", error.message);
@@ -409,8 +411,9 @@ app.post("/api/profiles/:username/comments", authenticate, profileWriteLimit, as
   if (!/^\d+$/.test(authorId)) return res.status(403).json({ success: false, message: "برای ثبت نظر باید وارد حساب شوی." });
   if (!/^[A-Za-z0-9_@]{5,32}$/.test(username) || body.length < 2) return res.status(400).json({ success: false, message: "متن نظر یا نام کاربری معتبر نیست." });
   try {
-    const target = await pool.query("SELECT u.id FROM users u JOIN user_profiles p ON p.user_id = u.id WHERE LOWER(u.username) = LOWER($1) AND p.profile_visible = TRUE AND p.is_hidden = FALSE AND p.comments_enabled = TRUE LIMIT 1", [username.startsWith("@") ? username : "@" + username]);
+    const target = await pool.query("SELECT u.id, p.is_private FROM users u JOIN user_profiles p ON p.user_id = u.id WHERE LOWER(u.username) = LOWER($1) AND p.profile_visible = TRUE AND p.is_hidden = FALSE AND p.comments_enabled = TRUE LIMIT 1", [username.startsWith("@") ? username : "@" + username]);
     if (!target.rowCount) return res.status(404).json({ success: false, message: "نظرگذاری برای این پروفایل فعال نیست." });
+    if (target.rows[0].is_private && String(target.rows[0].id) !== authorId) return res.status(403).json({ success: false, message: "این پروفایل خصوصی است." });
     const inserted = await pool.query("INSERT INTO profile_comments (profile_owner_user_id, author_user_id, body) VALUES ($1, $2, $3) RETURNING id, body, created_at AS \"createdAt\"", [target.rows[0].id, authorId, body]);
     if (String(target.rows[0].id) !== authorId) await pool.query("INSERT INTO app_notifications (user_id, category, title, body, action_url) VALUES ($1, 'profile_comment', 'نظر جدید روی پروفایلت', $2, 'profile.html')", [target.rows[0].id, req.user.displayName + " برای پروفایلت نظر گذاشت."]);
     res.status(201).json({ success: true, comment: { ...inserted.rows[0], displayName: req.user.displayName, username: req.user.username || null } });
@@ -426,8 +429,9 @@ app.post("/api/profiles/:username/reaction", authenticate, profileWriteLimit, as
   if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای واکنش باید وارد حساب شوی." });
   if (!["❤️", "👏", "😂", "🌟"].includes(reaction)) return res.status(400).json({ success: false, message: "واکنش معتبر نیست." });
   try {
-    const target = await pool.query("SELECT u.id FROM users u JOIN user_profiles p ON p.user_id = u.id WHERE LOWER(u.username) = LOWER($1) AND p.profile_visible = TRUE AND p.is_hidden = FALSE LIMIT 1", [username.startsWith("@") ? username : "@" + username]);
+    const target = await pool.query("SELECT u.id, p.is_private FROM users u JOIN user_profiles p ON p.user_id = u.id WHERE LOWER(u.username) = LOWER($1) AND p.profile_visible = TRUE AND p.is_hidden = FALSE LIMIT 1", [username.startsWith("@") ? username : "@" + username]);
     if (!target.rowCount) return res.status(404).json({ success: false, message: "پروفایل پیدا نشد." });
+    if (target.rows[0].is_private && String(target.rows[0].id) !== userId) return res.status(403).json({ success: false, message: "این پروفایل خصوصی است." });
     const existing = await pool.query("SELECT reaction FROM profile_reactions WHERE profile_owner_user_id = $1 AND user_id = $2 LIMIT 1", [target.rows[0].id, userId]);
     if (existing.rowCount && existing.rows[0].reaction === reaction) {
       await pool.query("DELETE FROM profile_reactions WHERE profile_owner_user_id = $1 AND user_id = $2", [target.rows[0].id, userId]);
