@@ -520,16 +520,33 @@ app.post("/api/rooms/:roomId/leave", authenticate, requireGuest, guestRoomLimit,
 const chatReadLimit = rateLimit({ windowMs: 60 * 1000, limit: 90, standardHeaders: "draft-7", legacyHeaders: false });
 const chatWriteLimit = rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false });
 
-app.get("/api/chat/messages", authenticate, chatReadLimit, async (_req, res) => {
+app.get("/api/chat/messages", authenticate, chatReadLimit, async (req, res) => {
+  const afterIdText = String(req.query.afterId || "");
+  if (afterIdText && (!/^\\d+$/.test(afterIdText) || !Number.isSafeInteger(Number(afterIdText)) || Number(afterIdText) < 1)) {
+    return res.status(400).json({ success: false, message: "نشانگر پیام معتبر نیست." });
+  }
   try {
-    const result = await pool.query(
-      `SELECT id, display_name AS "displayName", message_text AS "messageText", created_at AS "createdAt"
-       FROM virtual_yalda.guest_chat_messages
-       WHERE status = 'visible'
-       ORDER BY id DESC
-       LIMIT 50`
-    );
-    res.json({ success: true, messages: result.rows.reverse() });
+    let result;
+    if (afterIdText) {
+      result = await pool.query(
+        `SELECT id, display_name AS "displayName", message_text AS "messageText", created_at AS "createdAt"
+         FROM virtual_yalda.guest_chat_messages
+         WHERE status = 'visible' AND id > $1
+         ORDER BY id ASC
+         LIMIT 100`,
+        [afterIdText]
+      );
+    } else {
+      result = await pool.query(
+        `SELECT id, display_name AS "displayName", message_text AS "messageText", created_at AS "createdAt"
+         FROM virtual_yalda.guest_chat_messages
+         WHERE status = 'visible'
+         ORDER BY id DESC
+         LIMIT 50`
+      );
+      result.rows.reverse();
+    }
+    res.json({ success: true, messages: result.rows });
   } catch (error) {
     console.error("Chat history failed:", error.message);
     res.status(503).json({ success: false, message: "گرفتن پیام‌ها فعلاً ممکن نیست. احتمالاً جدول چت هنوز ایجاد نشده است." });
