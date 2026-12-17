@@ -971,6 +971,54 @@ app.post("/api/creator/rooms/:roomId/chat-settings", authenticate, requireBlogge
   }
 });
 
+
+const gameResultLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 40, standardHeaders: "draft-7", legacyHeaders: false });
+const validMiniGameKeys = new Set(["quiz", "riddle", "memory", "word", "truth", "sequence"]);
+const miniGameMaxScores = {
+  quiz: { easy: 5, medium: 10, hard: 30 },
+  riddle: { easy: 5, medium: 10, hard: 12 },
+  memory: { easy: 200, medium: 200, hard: 200 },
+  word: { easy: 4, medium: 8, hard: 9 },
+  truth: { easy: 4, medium: 10, hard: 15 },
+  sequence: { easy: 3, medium: 8, hard: 15 }
+};
+app.post("/api/games/results", authenticate, gameResultLimit, async (req, res) => {
+  const userId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
+  const gameKey = String(req.body && req.body.gameKey || "");
+  const difficulty = String(req.body && req.body.difficulty || "");
+  const score = Number(req.body && req.body.score);
+  const duration = Number(req.body && req.body.durationSeconds);
+  if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای ذخیره رکورد باید با حساب ثبت‌نام‌شده وارد شوی." });
+  if (!validMiniGameKeys.has(gameKey) || !["easy", "medium", "hard"].includes(difficulty)) return res.status(400).json({ success: false, message: "نوع بازی یا سطح دشواری معتبر نیست." });
+  if (!Number.isFinite(score) || score < 0 || score > miniGameMaxScores[gameKey][difficulty]) return res.status(400).json({ success: false, message: "امتیاز خارج از محدوده مجاز این بازی است." });
+  if (!Number.isInteger(duration) || duration < 0 || duration > 3600) return res.status(400).json({ success: false, message: "مدت بازی معتبر نیست." });
+  try {
+    const saved = await pool.query(
+      "INSERT INTO mini_game_user_history (user_id, game_key, difficulty, score, duration_seconds) VALUES ($1, $2, $3, $4, $5) RETURNING id, score, completed_at AS completed_at",
+      [userId, gameKey, difficulty, score, duration]
+    );
+    res.status(201).json({ success: true, record: saved.rows[0] });
+  } catch (error) {
+    console.error("Game result save failed:", error.message);
+    res.status(503).json({ success: false, message: "ذخیره رکورد بازی ممکن نشد." });
+  }
+});
+app.get("/api/games/leaderboard", authenticate, gameResultLimit, async (req, res) => {
+  const gameKey = String(req.query.gameKey || "");
+  const difficulty = String(req.query.difficulty || "");
+  if (!validMiniGameKeys.has(gameKey) || !["easy", "medium", "hard"].includes(difficulty)) return res.status(400).json({ success: false, message: "نوع بازی یا سطح دشواری معتبر نیست." });
+  try {
+    const result = await pool.query(
+      "SELECT u.display_name AS \"displayName\", MAX(h.score) AS \"bestScore\", COUNT(*)::int AS \"gamesPlayed\" FROM mini_game_user_history h JOIN users u ON u.id = h.user_id WHERE h.game_key = $1 AND h.difficulty = $2 GROUP BY u.id, u.display_name ORDER BY MAX(h.score) DESC, COUNT(*) ASC LIMIT 20",
+      [gameKey, difficulty]
+    );
+    res.json({ success: true, leaderboard: result.rows });
+  } catch (error) {
+    console.error("Game leaderboard read failed:", error.message);
+    res.status(503).json({ success: false, message: "جدول رتبه‌بندی دریافت نشد." });
+  }
+});
+
 const chatReadLimit = rateLimit({ windowMs: 60 * 1000, limit: 90, standardHeaders: "draft-7", legacyHeaders: false });
 const chatWriteLimit = rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false });
 
