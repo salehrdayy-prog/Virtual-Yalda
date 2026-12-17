@@ -1001,11 +1001,12 @@ app.post("/api/creator/rooms/:roomId/livekit-token", authenticate, requireBlogge
     access.addGrant({
       roomJoin: true,
       room: roomName,
-      canPublish: room.room_type !== "audio",
+      canPublish: microphoneAllowed || cameraAllowed,
       canSubscribe: true,
-      canPublishSources: room.room_type === "audio"
-        ? []
-        : [TrackSource.CAMERA],
+      canPublishSources: [
+        ...(microphoneAllowed ? [TrackSource.MICROPHONE] : []),
+        ...(cameraAllowed ? [TrackSource.CAMERA] : [])
+      ],
       canPublishData: true
     });
     const token = await access.toJwt();
@@ -1013,7 +1014,7 @@ app.post("/api/creator/rooms/:roomId/livekit-token", authenticate, requireBlogge
       success: true,
       serverUrl: liveKitUrl,
       token,
-      room: { id: room.id, title: room.title, roomType: room.room_type, capacity: room.capacity, microphoneAllowed: false, cameraAllowed: room.room_type !== "audio" }
+      room: { id: room.id, title: room.title, roomType: room.room_type, capacity: room.capacity, microphoneAllowed, cameraAllowed }
     });
   } catch (error) {
     console.error("LiveKit host token failed:", error.message);
@@ -1191,6 +1192,9 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
       "INSERT INTO creator_live_room_participants (room_id, user_id, participant_role, stage_status, microphone_allowed, microphone_enabled, camera_allowed, camera_enabled, joined_at, left_at, last_seen_at) VALUES ($1, $2, 'guest', 'audience', FALSE, FALSE, $3, FALSE, NOW(), NULL, NOW()) ON CONFLICT (room_id, user_id) DO UPDATE SET participant_role = 'guest', stage_status = CASE WHEN creator_live_room_participants.stage_status = 'on_stage' THEN 'on_stage' ELSE 'audience' END, microphone_enabled = FALSE, camera_allowed = EXCLUDED.camera_allowed, camera_enabled = FALSE, joined_at = NOW(), left_at = NULL, last_seen_at = NOW()",
       [roomId, req.user.accountId, room.room_type !== "audio"]
     );
+    const guestPermissions = await client.query("SELECT microphone_allowed, camera_allowed FROM creator_live_room_participants WHERE room_id = $1 AND user_id = $2 LIMIT 1", [roomId, req.user.accountId]);
+    const microphoneAllowed = Boolean(guestPermissions.rows[0] && guestPermissions.rows[0].microphone_allowed);
+    const cameraAllowed = Boolean(guestPermissions.rows[0] && guestPermissions.rows[0].camera_allowed);
     joinStage = "commit_guest_participant";
     await client.query("COMMIT");
     joinStage = "load_livekit_sdk";
@@ -1288,14 +1292,18 @@ app.post("/api/creator/rooms/:roomId/stage-requests/:requestId/decision", authen
     if (!isOwner && !isAssistant) return res.status(403).json({ success: false, message: "اجازه مدیریت درخواست‌های صحبت را نداری." });
     const request = await pool.query("UPDATE creator_live_stage_requests SET status = $3, handled_at = NOW(), handled_by = $4 WHERE id = $1 AND room_id = $2 AND status = 'pending' RETURNING user_id", [requestId, roomId, decision, req.user.role === "blogger" ? req.user.sub : req.user.accountId]);
     if (!request.rowCount) return res.status(404).json({ success: false, message: "درخواست در انتظار بررسی پیدا نشد." });
-    const guest = await pool.query("SELECT guest_id FROM creator_live_guest_participants WHERE room_id = $1 AND account_id = $2 AND left_at IS NULL ORDER BY last_seen_at DESC LIMIT 1", [roomId, request.rows[0].user_id]);
+    const guest = await pool.query("SELECT guest_id FROM creator_live_guest_participants WHERE room_id = $1 AND account_id = $2 AND left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds' ORDER BY last_seen_at DESC", [roomId, request.rows[0].user_id]);
     if (decision === "accepted") {
       await pool.query("UPDATE creator_live_room_participants SET stage_status = 'invited', microphone_allowed = TRUE WHERE room_id = $1 AND user_id = $2", [roomId, request.rows[0].user_id]);
       if (guest.rowCount) {
         const { RoomServiceClient, TrackSource } = await import("livekit-server-sdk");
         const service = new RoomServiceClient(String(process.env.LIVEKIT_URL), String(process.env.LIVEKIT_API_KEY), String(process.env.LIVEKIT_API_SECRET));
         const sources = room.rows[0].room_type === "audio" ? [TrackSource.MICROPHONE] : [TrackSource.MICROPHONE, TrackSource.CAMERA];
-        await service.updateParticipant("vy_" + roomId.replace(/-/g, ""), "guest_" + guest.rows[0].guest_id, { permission: { canPublish: true, canSubscribe: true, canPublishData: true, canPublishSources: sources } });
+        for (const session of guest.rows) {
+          await service.updateParticipant("vy_" + roomId.replace(/-/g, ""), "guest_" + session.guest_id, { permission: { canPublish: true, canSubscribe: true, canPublishData: true, canPublishSources: sources } }).catch(error => {
+            console.warn("Could not update guest speaker permission:", error.message);
+          });
+        }
       }
     } else {
       await pool.query("UPDATE creator_live_room_participants SET stage_status = 'declined', microphone_allowed = FALSE, microphone_enabled = FALSE WHERE room_id = $1 AND user_id = $2", [roomId, request.rows[0].user_id]);
@@ -1350,7 +1358,7 @@ app.post("/api/rooms/:roomId/leave", authenticate, requireGuest, guestRoomLimit,
       "UPDATE creator_live_guest_participants SET left_at = NOW(), last_seen_at = NOW(), seat_reserved_until = NOW() + INTERVAL '60 seconds' WHERE room_id = $1 AND guest_id = $2 AND left_at IS NULL",
       [req.params.roomId, req.user.sub]
     );
-    await pool.query("UPDATE creator_live_room_participants SET left_at = NOW(), microphone_enabled = FALSE, camera_enabled = FALSE, last_seen_at = NOW() WHERE room_id = $1 AND user_id = $2", [req.params.roomId, req.user.accountId]);
+    await pool.query("UPDATE creator_live_room_participants SET left_at = CASE WHEN EXISTS (SELECT 1 FROM creator_live_guest_participants gp WHERE gp.room_id = $1 AND gp.account_id = $2 AND gp.left_at IS NULL AND gp.last_seen_at > NOW() - INTERVAL '60 seconds') THEN NULL ELSE NOW() END, microphone_enabled = FALSE, camera_enabled = FALSE, last_seen_at = NOW() WHERE room_id = $1 AND user_id = $2", [req.params.roomId, req.user.accountId]);
     res.json({ success: true, message: "از اتاق خارج شدی." });
   } catch (error) {
     console.error("Guest room leave failed:", error.message);
