@@ -12,6 +12,9 @@ let roomType = "audio";
 let busy = false;
 let hostHeartbeatTimer = null;
 let hostDisconnectSent = false;
+let chatTimer = null;
+let chatNewestId = 0;
+let roomChatEnabled = true;
 
 
 async function hostHeartbeat() {
@@ -53,6 +56,59 @@ async function notifyHostDisconnect() {
       body: "{}"
     });
   } catch {}
+}
+
+
+function renderRoomChat(messages){
+ const box=$("roomChatMessages");if(!box)return;
+ for(const item of messages||[]){
+  const id=Number(item.id);if(!Number.isFinite(id)||id<=chatNewestId)continue;
+  const article=document.createElement("article");article.className="room-chat-message";
+  const name=document.createElement("strong");name.textContent=item.displayName||"شرکت‌کننده";
+  const body=document.createElement("span");body.textContent=item.messageText||"";
+  article.append(name,body);box.append(article);chatNewestId=Math.max(chatNewestId,id);
+ }
+ box.scrollTop=box.scrollHeight;
+}
+async function loadRoomChat(){
+ if(!room)return;
+ try{
+  const query=chatNewestId?"?afterId="+encodeURIComponent(String(chatNewestId)):"";
+  const response=await fetch(API+"/api/rooms/"+encodeURIComponent(roomId)+"/chat"+query,{headers:{Authorization:"Bearer "+getToken()},cache:"no-store"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success)throw new Error(data.message||"گفت‌وگوی اتاق در دسترس نیست.");
+  $("roomChatPanel").hidden=false;roomChatEnabled=Boolean(data.chatEnabled);
+  $("chatToggleButton").textContent=roomChatEnabled?"بستن چت مهمان‌ها":"فعال‌کردن چت مهمان‌ها";
+  $("roomChatInput").disabled=!roomChatEnabled;$("roomChatSend").disabled=!roomChatEnabled;
+  $("roomChatNotice").textContent=roomChatEnabled?"چت اتاق فعال است.":(data.pausedMessage||"چت مهمان‌ها بسته است.");
+  renderRoomChat(data.messages||[]);
+ }catch(error){$("roomChatNotice").textContent=error.message||"دریافت پیام‌ها ممکن نشد."}
+}
+async function sendRoomChat(event){
+ event.preventDefault();const input=$("roomChatInput"),button=$("roomChatSend"),messageText=input.value.trim();
+ if(!messageText||!room||!roomChatEnabled)return;
+ button.disabled=true;
+ try{
+  const response=await fetch(API+"/api/rooms/"+encodeURIComponent(roomId)+"/chat",{method:"POST",headers:{Authorization:"Bearer "+getToken(),"Content-Type":"application/json"},body:JSON.stringify({messageText})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success)throw new Error(data.message||"ارسال پیام ممکن نشد.");
+  input.value="";renderRoomChat([data.message]);
+ }catch(error){$("roomChatNotice").textContent=error.message||"ارسال پیام ممکن نشد."}
+ finally{button.disabled=!roomChatEnabled}
+}
+async function toggleRoomChat(){
+ if(!room)return;
+ const enabled=!roomChatEnabled;
+ const notice=$("chatPauseNotice").value.trim();
+ if(!enabled&&notice.length<5){$("roomChatNotice").textContent="برای بستن چت، پیام اطلاع‌رسانی حداقل ۵ نویسه‌ای بنویس.";return}
+ $("chatToggleButton").disabled=true;
+ try{
+  const response=await fetch(API+"/api/creator/rooms/"+encodeURIComponent(roomId)+"/chat-settings",{method:"POST",headers:{Authorization:"Bearer "+getToken(),"Content-Type":"application/json"},body:JSON.stringify({enabled,notice})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success)throw new Error(data.message||"تغییر وضعیت چت ممکن نشد.");
+  roomChatEnabled=Boolean(data.chatEnabled);$("chatPauseNotice").value="";await loadRoomChat();
+ }catch(error){$("roomChatNotice").textContent=error.message||"تغییر وضعیت چت ممکن نشد."}
+ finally{$("chatToggleButton").disabled=false}
 }
 
 function status(message) {
@@ -187,6 +243,9 @@ async function connect() {
       clearInterval(hostHeartbeatTimer);
       hostHeartbeatTimer = null;
       room = null;
+      clearInterval(chatTimer);
+      chatTimer = null;
+      $("roomChatPanel").hidden = true;
       $("audioRoomPanel").hidden = true;
       $("liveStage").hidden = false;
       micTrack = null;
@@ -200,6 +259,10 @@ async function connect() {
 
     updateRoomPresentation();
     startHostHeartbeat();
+    chatNewestId = 0;
+    loadRoomChat();
+    clearInterval(chatTimer);
+    chatTimer = setInterval(loadRoomChat, 5000);
     status(roomType === "audio" ? "وارد گفت‌وگوی صوتی شدی. میکروفونت خاموش است." : "وارد اتاق تصویری شدی. میکروفون و دوربین خاموش‌اند؛ در صورت تمایل آن‌ها را روشن کن.");
   } catch (error) {
     if (room) {
@@ -300,6 +363,8 @@ async function leave() {
     await notifyHostDisconnect();
     await room.disconnect();
     room = null;
+    clearInterval(chatTimer);
+    chatTimer = null;
     clearInterval(hostHeartbeatTimer);
     hostHeartbeatTimer = null;
     clearInterval(hostHeartbeatTimer);
@@ -317,6 +382,8 @@ async function leave() {
   }
 }
 
+$("roomChatForm").addEventListener("submit", sendRoomChat);
+$("chatToggleButton").addEventListener("click", toggleRoomChat);
 $("connectButton").addEventListener("click", connect);
 $("micButton").addEventListener("click", toggleMicrophone);
 $("cameraButton").addEventListener("click", toggleCamera);
