@@ -4,7 +4,7 @@ const API=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\\/+$/,"");
 const token=()=>localStorage.getItem("virtual_yalda_token")||"";
 const $=id=>document.getElementById(id);
 const type=new URLSearchParams(location.search).get("type")==="audio"?"audio":"video";
-let refreshTimer=null,loading=false;
+let refreshTimer=null,countdownTimer=null,loading=false;
 function status(message){$("roomsStatus").textContent=message}
 function makeCard(room){
  const card=document.createElement("article");card.className="live-room-card";
@@ -20,7 +20,9 @@ function makeCard(room){
  card.append(top,meta);
  if(room.hostAway&&room.hostReturnDeadline){
   const deadline=document.createElement("p");deadline.className="room-wait-note";
-  deadline.textContent="وبلاگر موقتاً خارج شده است؛ اتاق تا پایان مهلت پنج‌دقیقه‌ای بازگشت فعال می‌ماند.";
+  deadline.className="room-wait-note room-countdown";
+  deadline.dataset.deadline=room.hostReturnDeadline;
+  deadline.textContent="در انتظار بازگشت وبلاگر...";
   card.append(deadline);
  }
  if(room.status==="ended"||room.status==="cancelled"){
@@ -55,9 +57,20 @@ async function load(){
  }catch(error){status(error.message||"ارتباط با سرور برقرار نشد.")}
  finally{loading=false}
 }
+function updateCountdowns(){
+ document.querySelectorAll(".room-countdown[data-deadline]").forEach(el=>{
+  const remaining=Math.max(0,Date.parse(el.dataset.deadline)-Date.now());
+  const seconds=Math.ceil(remaining/1000);
+  const minutes=Math.floor(seconds/60),rest=seconds%60;
+  el.textContent=remaining>0
+   ? "وبلاگر موقتاً خارج شده است · مهلت بازگشت: "+String(minutes).padStart(2,"0")+":"+String(rest).padStart(2,"0")
+   : "مهلت بازگشت تمام شده؛ اتاق در حال بسته‌شدن است.";
+ });
+}
 document.addEventListener("DOMContentLoaded",()=>{
  load();
  refreshTimer=setInterval(load,15000);
+ countdownTimer=setInterval(updateCountdowns,1000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
 });
 })();
