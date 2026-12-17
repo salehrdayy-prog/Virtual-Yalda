@@ -679,10 +679,6 @@ function validRoomId(value) {
 app.get("/api/rooms/:roomId/chat", authenticate, roomChatReadLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
   if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
-  const afterIdText = String(req.query.afterId || "");
-  if (afterIdText && (!/^\d+$/.test(afterIdText) || !Number.isSafeInteger(Number(afterIdText)) || Number(afterIdText) < 1)) {
-    return res.status(400).json({ success: false, message: "نشانگر پیام معتبر نیست." });
-  }
   try {
     let roomResult;
     if (req.user.role === "blogger" && /^\d+$/.test(String(req.user.sub || ""))) {
@@ -706,30 +702,17 @@ app.get("/api/rooms/:roomId/chat", authenticate, roomChatReadLimit, async (req, 
     }
     const room = roomResult.rows[0];
     if (!room) return res.status(403).json({ success: false, message: "برای دیدن گفت‌وگوی اتاق باید عضو فعال آن باشی." });
-    let messages;
-    if (afterIdText) {
-      messages = await pool.query(
-        `SELECT m.id, m.message_text AS "messageText", m.created_at AS "createdAt",
+    const messages = await pool.query(
+      `SELECT id, "messageText", "createdAt", "displayName" FROM (
+         SELECT m.id, m.message_text AS "messageText", m.created_at AS "createdAt",
                 u.display_name AS "displayName"
          FROM creator_live_chat_messages m
          JOIN users u ON u.id = m.user_id
-         WHERE m.room_id = $1 AND m.is_hidden = FALSE AND m.id > $2
-         ORDER BY m.created_at ASC, m.id ASC LIMIT 50`,
-        [roomId, afterIdText]
-      );
-    } else {
-      messages = await pool.query(
-        `SELECT id, "messageText", "createdAt", "displayName" FROM (
-           SELECT m.id, m.message_text AS "messageText", m.created_at AS "createdAt",
-                  u.display_name AS "displayName"
-           FROM creator_live_chat_messages m
-           JOIN users u ON u.id = m.user_id
-           WHERE m.room_id = $1 AND m.is_hidden = FALSE
-           ORDER BY m.created_at DESC, m.id DESC LIMIT 50
-         ) recent ORDER BY "createdAt" ASC, id ASC`,
-        [roomId]
-      );
-    }
+         WHERE m.room_id = $1 AND m.is_hidden = FALSE
+         ORDER BY m.created_at DESC, m.id DESC LIMIT 50
+       ) recent ORDER BY "createdAt" ASC, id ASC`,
+      [roomId]
+    );
     res.json({ success: true, chatEnabled: room.chatEnabled, pausedMessage: room.pausedMessage, messages: messages.rows });
   } catch (error) {
     console.error("Room chat read failed:", error.message);
