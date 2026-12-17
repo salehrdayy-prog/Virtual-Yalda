@@ -123,6 +123,8 @@ function renderAudioParticipants() {
   if (!root || !room) return;
   root.replaceChildren();
   const people = [room.localParticipant, ...room.remoteParticipants.values()];
+  const count = $("audioParticipantCount");
+  if (count) count.textContent = "شرکت‌کنندگان حاضر: " + people.length;
   if (!people.length) {
     const empty = document.createElement("span");
     empty.className = "audio-empty";
