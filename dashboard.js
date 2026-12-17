@@ -29,6 +29,10 @@
       goToEntry();
       return;
     }
+    if (user.role === "blogger") {
+      window.location.replace(new URL("creator-dashboard.html", window.location.href).href);
+      return;
+    }
 
     $("dashboardDisplayName").textContent = user.displayName || "مهمان";
     $("dashboardUserName").textContent = user.displayName || "مهمان";
@@ -42,6 +46,10 @@
       if (!response.ok || !result.success || !result.user) {
         clearSession();
         goToEntry();
+        return;
+      }
+      if (result.user.role === "blogger") {
+        window.location.replace(new URL("creator-dashboard.html", window.location.href).href);
         return;
       }
       $("dashboardDisplayName").textContent = result.user.displayName || user.displayName || "مهمان";
