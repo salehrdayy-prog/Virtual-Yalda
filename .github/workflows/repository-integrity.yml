@@ -69,7 +69,9 @@ jobs:
             023_guest_seat_reservation.sql \
             024_advertiser_request_ownership.sql \
             025_guest_room_account_link.sql \
-            026_notification_preference_enforcement.sql
+            026_notification_preference_enforcement.sql \
+            027_seed_admin_roles.sql \
+            028_advertising_review_payment_fields.sql
           do
             echo "Applying $file"
             psql -v ON_ERROR_STOP=1 -f "$file"
