@@ -29,6 +29,11 @@
       goToEntry();
       return;
     }
+    if (user.role === "guest" && (!user.id || !user.username)) {
+      clearSession();
+      goToEntry();
+      return;
+    }
     if (user.role === "blogger") {
       window.location.replace(new URL("creator-dashboard.html", window.location.href).href);
       return;
