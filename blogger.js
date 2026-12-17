@@ -26,7 +26,7 @@ async function submit(event){
  const password=$("password").value;
  const payload={username,password};
  if(mode==="register")payload.displayName=$("displayName").value.trim();
- if(mode==="register"&&!/^@[A-Za-z0-9_]{4,31}$/.test(username)){showMessage("نام کاربری باید با @ شروع شود و پس از آن حداقل ۴ حرف یا عدد داشته باشد.");return;}
+ if(!/^@[A-Za-z0-9_]{4,31}$/.test(username)){showMessage("نام کاربری باید با @ شروع شود و پس از آن حداقل ۴ حرف یا عدد داشته باشد.");return;}
  if(mode==="register"&&payload.displayName.length<2){showMessage("نام و نام خانوادگی را کامل وارد کن.");return;}
  if(password.length<8||password.length>128){showMessage("رمز عبور باید بین ۸ تا ۱۲۸ نویسه باشد.");return;}
  busy=true;$("submitBlogger").disabled=true;$("submitBlogger").textContent="در حال اتصال به سرور...";showMessage("در حال ارسال درخواست...");
