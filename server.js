@@ -403,9 +403,12 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
     return res.status(503).json({ success: false, code: "LIVEKIT_NOT_CONFIGURED", message: "سرویس صوتی و تصویری هنوز روی سرور تنظیم نشده است." });
   }
   let client;
+  let joinStage = "database_connect";
   try {
     client = await pool.connect();
+    joinStage = "database_transaction";
     await client.query("BEGIN");
+    joinStage = "find_room";
     const found = await client.query(
       "SELECT id, room_type, title, capacity, status, guest_entry_open FROM creator_live_rooms WHERE id = $1 FOR UPDATE",
       [roomId]
@@ -415,10 +418,12 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
       await client.query("ROLLBACK");
       return res.status(404).json({ success: false, message: "این اتاق فعال نیست یا ورود مهمان بسته شده است." });
     }
+    joinStage = "check_existing_guest";
     const existing = await client.query(
       "SELECT id FROM creator_live_guest_participants WHERE room_id = $1 AND guest_id = $2 AND left_at IS NULL",
       [roomId, req.user.sub]
     );
+    joinStage = "check_room_capacity";
     const count = await client.query(
       "SELECT COUNT(*)::int AS count FROM creator_live_guest_participants WHERE room_id = $1 AND left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds'",
       [roomId]
@@ -427,6 +432,7 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
       await client.query("ROLLBACK");
       return res.status(409).json({ success: false, message: "ظرفیت این اتاق تکمیل است." });
     }
+    joinStage = "save_guest_participant";
     await client.query(
       `INSERT INTO creator_live_guest_participants (room_id, guest_id, display_name, joined_at, last_seen_at, left_at)
        VALUES ($1, $2, $3, NOW(), NOW(), NULL)
@@ -434,8 +440,11 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
        SET display_name = EXCLUDED.display_name, last_seen_at = NOW(), left_at = NULL`,
       [roomId, req.user.sub, cleanDisplayName(req.user.displayName)]
     );
+    joinStage = "commit_guest_participant";
     await client.query("COMMIT");
+    joinStage = "load_livekit_sdk";
     const { AccessToken } = await import("livekit-server-sdk");
+    joinStage = "create_guest_token";
     const access = new AccessToken(liveKitKey, liveKitSecret, {
       identity: "guest_" + String(req.user.sub),
       name: cleanDisplayName(req.user.displayName),
@@ -449,16 +458,19 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
       canPublishSources: ["microphone", "camera"],
       canPublishData: true
     });
+    joinStage = "sign_guest_token";
+    const guestToken = await access.toJwt();
+    joinStage = "return_guest_token";
     res.json({
       success: true,
       serverUrl: liveKitUrl,
-      token: await access.toJwt(),
+      token: guestToken,
       room: { id: room.id, title: room.title, roomType: room.room_type, capacity: room.capacity }
     });
   } catch (error) {
     if (client) await client.query("ROLLBACK").catch(() => {});
-    console.error("Guest room join failed:", error && (error.stack || error.message || String(error)));
-    res.status(503).json({ success: false, code: "GUEST_ROOM_JOIN_FAILED", message: "ورود به اتاق انجام نشد. کمی بعد دوباره تلاش کن." });
+    console.error("Guest room join failed", { stage: joinStage, name: error && error.name, code: error && error.code, message: error && error.message, stack: error && error.stack });
+    res.status(503).json({ success: false, code: "GUEST_ROOM_JOIN_FAILED", stage: joinStage, message: "ورود به اتاق انجام نشد.", diagnostic: "مرحله ناموفق: " + joinStage });
   } finally {
     if (client) client.release();
   }
