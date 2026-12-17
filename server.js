@@ -377,6 +377,89 @@ app.put("/api/profile/me", authenticate, async (req, res) => {
   }
 });
 
+app.get("/api/profiles/:username", authenticate, async (req, res) => {
+  const username = String(req.params.username || "").trim();
+  const viewerId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
+  if (!/^[A-Za-z0-9_@]{5,32}$/.test(username) || !/^\d+$/.test(viewerId)) return res.status(400).json({ success: false, message: "نام کاربری یا نشست معتبر نیست." });
+  try {
+    const target = await pool.query("SELECT u.id, u.username, u.display_name AS \"displayName\", p.biography, p.interests, p.is_private AS \"isPrivate\", p.comments_enabled AS \"commentsEnabled\", p.show_biography AS \"showBiography\", p.show_interests AS \"showInterests\" FROM users u JOIN user_profiles p ON p.user_id = u.id WHERE LOWER(u.username) = LOWER($1) AND p.profile_visible = TRUE AND p.is_hidden = FALSE LIMIT 1", [username.startsWith("@") ? username : "@" + username]);
+    if (!target.rowCount) return res.status(404).json({ success: false, message: "این پروفایل در دسترس نیست." });
+    const profile = target.rows[0];
+    const isOwner = String(profile.id) === viewerId;
+    if (profile.isPrivate && !isOwner) return res.json({ success: true, profile: { username: profile.username, displayName: profile.displayName, isPrivate: true }, comments: [], reactions: [], isFavorite: false });
+    const [comments, reactions, favorite] = await Promise.all([
+      pool.query("SELECT c.id, c.body, c.created_at AS \"createdAt\", u.username, u.display_name AS \"displayName\" FROM profile_comments c JOIN users u ON u.id = c.author_user_id WHERE c.profile_owner_user_id = $1 AND c.status = 'visible' ORDER BY c.created_at DESC LIMIT 50", [profile.id]),
+      pool.query("SELECT reaction, COUNT(*)::int AS count FROM profile_reactions WHERE profile_owner_user_id = $1 GROUP BY reaction ORDER BY count DESC", [profile.id]),
+      pool.query("SELECT 1 FROM profile_favorites WHERE user_id = $1 AND target_user_id = $2 LIMIT 1", [viewerId, profile.id])
+    ]);
+    if (!profile.showBiography) profile.biography = null;
+    if (!profile.showInterests) profile.interests = [];
+    res.json({ success: true, profile, comments: profile.commentsEnabled ? comments.rows : [], reactions: reactions.rows, isFavorite: Boolean(favorite.rowCount), isOwner });
+  } catch (error) {
+    console.error("Public profile read failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت پروفایل ممکن نشد." });
+  }
+});
+app.post("/api/profiles/:username/comments", authenticate, profileWriteLimit, async (req, res) => {
+  const authorId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
+  const username = String(req.params.username || "").trim();
+  const body = String(req.body && req.body.body || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F<>]/g, "").trim().slice(0, 1200);
+  if (!/^\d+$/.test(authorId)) return res.status(403).json({ success: false, message: "برای ثبت نظر باید وارد حساب شوی." });
+  if (!/^[A-Za-z0-9_@]{5,32}$/.test(username) || body.length < 2) return res.status(400).json({ success: false, message: "متن نظر یا نام کاربری معتبر نیست." });
+  try {
+    const target = await pool.query("SELECT u.id FROM users u JOIN user_profiles p ON p.user_id = u.id WHERE LOWER(u.username) = LOWER($1) AND p.profile_visible = TRUE AND p.is_hidden = FALSE AND p.comments_enabled = TRUE LIMIT 1", [username.startsWith("@") ? username : "@" + username]);
+    if (!target.rowCount) return res.status(404).json({ success: false, message: "نظرگذاری برای این پروفایل فعال نیست." });
+    const inserted = await pool.query("INSERT INTO profile_comments (profile_owner_user_id, author_user_id, body) VALUES ($1, $2, $3) RETURNING id, body, created_at AS \"createdAt\"", [target.rows[0].id, authorId, body]);
+    if (String(target.rows[0].id) !== authorId) await pool.query("INSERT INTO app_notifications (user_id, category, title, body, action_url) VALUES ($1, 'profile_comment', 'نظر جدید روی پروفایلت', $2, 'profile.html')", [target.rows[0].id, req.user.displayName + " برای پروفایلت نظر گذاشت."]);
+    res.status(201).json({ success: true, comment: { ...inserted.rows[0], displayName: req.user.displayName, username: req.user.username || null } });
+  } catch (error) {
+    console.error("Profile comment failed:", error.message);
+    res.status(503).json({ success: false, message: "ثبت نظر ممکن نشد." });
+  }
+});
+app.post("/api/profiles/:username/reaction", authenticate, profileWriteLimit, async (req, res) => {
+  const userId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
+  const username = String(req.params.username || "").trim();
+  const reaction = String(req.body && req.body.reaction || "").trim();
+  if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای واکنش باید وارد حساب شوی." });
+  if (!["❤️", "👏", "😂", "🌟"].includes(reaction)) return res.status(400).json({ success: false, message: "واکنش معتبر نیست." });
+  try {
+    const target = await pool.query("SELECT u.id FROM users u JOIN user_profiles p ON p.user_id = u.id WHERE LOWER(u.username) = LOWER($1) AND p.profile_visible = TRUE AND p.is_hidden = FALSE LIMIT 1", [username.startsWith("@") ? username : "@" + username]);
+    if (!target.rowCount) return res.status(404).json({ success: false, message: "پروفایل پیدا نشد." });
+    const existing = await pool.query("SELECT reaction FROM profile_reactions WHERE profile_owner_user_id = $1 AND user_id = $2 LIMIT 1", [target.rows[0].id, userId]);
+    if (existing.rowCount && existing.rows[0].reaction === reaction) {
+      await pool.query("DELETE FROM profile_reactions WHERE profile_owner_user_id = $1 AND user_id = $2", [target.rows[0].id, userId]);
+      return res.json({ success: true, reaction: null });
+    }
+    await pool.query("INSERT INTO profile_reactions (profile_owner_user_id, user_id, reaction) VALUES ($1, $2, $3) ON CONFLICT (profile_owner_user_id, user_id) DO UPDATE SET reaction = EXCLUDED.reaction, created_at = NOW()", [target.rows[0].id, userId, reaction]);
+    if (String(target.rows[0].id) !== userId) await pool.query("INSERT INTO app_notifications (user_id, category, title, body, action_url) VALUES ($1, 'profile_reaction', 'واکنش جدید روی پروفایلت', $2, 'profile.html')", [target.rows[0].id, req.user.displayName + " به پروفایلت واکنش نشان داد."]);
+    res.json({ success: true, reaction });
+  } catch (error) {
+    console.error("Profile reaction failed:", error.message);
+    res.status(503).json({ success: false, message: "ثبت واکنش ممکن نشد." });
+  }
+});
+app.post("/api/profiles/:username/favorite", authenticate, profileWriteLimit, async (req, res) => {
+  const userId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
+  const username = String(req.params.username || "").trim();
+  if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای علاقه‌مندی‌ها باید وارد حساب شوی." });
+  try {
+    const target = await pool.query("SELECT u.id FROM users u JOIN user_profiles p ON p.user_id = u.id WHERE LOWER(u.username) = LOWER($1) AND p.profile_visible = TRUE AND p.is_hidden = FALSE LIMIT 1", [username.startsWith("@") ? username : "@" + username]);
+    if (!target.rowCount) return res.status(404).json({ success: false, message: "پروفایل پیدا نشد." });
+    if (String(target.rows[0].id) === userId) return res.status(400).json({ success: false, message: "نمی‌توانی پروفایل خودت را به علاقه‌مندی‌ها اضافه کنی." });
+    const removed = await pool.query("DELETE FROM profile_favorites WHERE user_id = $1 AND target_user_id = $2 RETURNING id", [userId, target.rows[0].id]);
+    const isFavorite = !removed.rowCount;
+    if (isFavorite) {
+      await pool.query("INSERT INTO profile_favorites (user_id, target_user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [userId, target.rows[0].id]);
+      await pool.query("INSERT INTO app_notifications (user_id, category, title, body, action_url) VALUES ($1, 'profile_favorite', 'افزوده‌شدن به علاقه‌مندی‌ها', $2, 'profile.html')", [target.rows[0].id, req.user.displayName + " پروفایلت را به علاقه‌مندی‌ها اضافه کرد."]);
+    }
+    res.json({ success: true, isFavorite });
+  } catch (error) {
+    console.error("Profile favorite failed:", error.message);
+    res.status(503).json({ success: false, message: "تغییر علاقه‌مندی ممکن نشد." });
+  }
+});
+
 app.get("/api/notifications", authenticate, async (req, res) => {
   const userId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
   if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای دیدن اعلان‌ها باید با حساب ثبت‌نام‌شده وارد شوی." });
