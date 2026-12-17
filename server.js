@@ -404,6 +404,116 @@ app.post("/api/creator/rooms/:roomId/end", authenticate, requireBlogger, creator
 
 
 
+
+app.get("/api/creator/rooms/:roomId/assistant", authenticate, requireBlogger, creatorRoomReadLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  try {
+    const result = await pool.query(
+      `SELECT a.id, a.assistant_user_id AS "assistantUserId",
+              u.username, u.display_name AS "displayName",
+              a.can_mute_guests AS "canMuteGuests",
+              a.can_invite_to_stage AS "canInviteToStage",
+              a.can_manage_speech_requests AS "canManageSpeechRequests",
+              a.can_restrict_chat AS "canRestrictChat",
+              a.can_manage_during_host_absence AS "canManageDuringHostAbsence"
+       FROM creator_live_room_assistants a
+       JOIN creator_live_rooms r ON r.id = a.room_id
+       JOIN users u ON u.id = a.assistant_user_id
+       WHERE a.room_id = $1 AND r.creator_user_id = $2 LIMIT 1`,
+      [roomId, req.user.sub]
+    );
+    res.json({ success: true, assistant: result.rows[0] || null });
+  } catch (error) {
+    console.error("Creator assistant lookup failed:", error.message);
+    res.status(503).json({ success: false, message: "اطلاعات مدیر کمکی دریافت نشد." });
+  }
+});
+app.put("/api/creator/rooms/:roomId/assistant", authenticate, requireBlogger, creatorRoomWriteLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  const username = String(req.body && req.body.username || "").trim();
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  if (!/^@[A-Za-z0-9_]{4,31}$/.test(username)) return res.status(400).json({ success: false, message: "نام کاربری مدیر کمکی معتبر نیست." });
+  const permissionKeys = [
+    "canMuteGuests", "canInviteToStage", "canManageSpeechRequests",
+    "canRestrictChat", "canManageDuringHostAbsence"
+  ];
+  for (const key of permissionKeys) {
+    if (req.body && req.body[key] !== undefined && typeof req.body[key] !== "boolean") {
+      return res.status(400).json({ success: false, message: "یکی از تنظیمات دسترسی معتبر نیست." });
+    }
+  }
+  try {
+    const room = await pool.query(
+      "SELECT id FROM creator_live_rooms WHERE id = $1 AND creator_user_id = $2 AND status IN ('scheduled', 'live', 'paused') LIMIT 1",
+      [roomId, req.user.sub]
+    );
+    if (!room.rowCount) return res.status(404).json({ success: false, message: "اتاق باز متعلق به این حساب پیدا نشد." });
+    const target = await pool.query(
+      `SELECT u.id, u.username, u.display_name
+       FROM users u
+       JOIN user_roles r ON r.user_id = u.id AND r.role = 'guest' AND r.status = 'active'
+       WHERE LOWER(u.username) = LOWER($1) AND u.account_status = 'active'
+       LIMIT 1`,
+      [username]
+    );
+    if (!target.rowCount) return res.status(404).json({ success: false, message: "حساب مهمان ثبت‌نام‌شده‌ای با این نام کاربری پیدا نشد." });
+    if (String(target.rows[0].id) === String(req.user.sub)) return res.status(400).json({ success: false, message: "نمی‌توانی خودت را مدیر کمکی اتاقت انتخاب کنی." });
+    const p = Object.fromEntries(permissionKeys.map(key => [key, Boolean(req.body && req.body[key])]));
+    const saved = await pool.query(
+      `INSERT INTO creator_live_room_assistants
+        (room_id, assistant_user_id, can_mute_guests, can_invite_to_stage,
+         can_manage_speech_requests, can_restrict_chat, can_manage_during_host_absence)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (room_id) DO UPDATE SET
+         assistant_user_id = EXCLUDED.assistant_user_id,
+         can_mute_guests = EXCLUDED.can_mute_guests,
+         can_invite_to_stage = EXCLUDED.can_invite_to_stage,
+         can_manage_speech_requests = EXCLUDED.can_manage_speech_requests,
+         can_restrict_chat = EXCLUDED.can_restrict_chat,
+         can_manage_during_host_absence = EXCLUDED.can_manage_during_host_absence,
+         appointed_at = NOW()
+       RETURNING id, assistant_user_id AS "assistantUserId",
+         can_mute_guests AS "canMuteGuests",
+         can_invite_to_stage AS "canInviteToStage",
+         can_manage_speech_requests AS "canManageSpeechRequests",
+         can_restrict_chat AS "canRestrictChat",
+         can_manage_during_host_absence AS "canManageDuringHostAbsence"`,
+      [roomId, target.rows[0].id, p.canMuteGuests, p.canInviteToStage, p.canManageSpeechRequests, p.canRestrictChat, p.canManageDuringHostAbsence]
+    );
+    await pool.query(
+      "INSERT INTO creator_live_room_events (room_id, actor_user_id, event_type, event_data) VALUES ($1, $2, 'assistant_appointed', $3::jsonb)",
+      [roomId, req.user.sub, JSON.stringify({ assistantUserId: target.rows[0].id, permissions: p })]
+    );
+    res.json({ success: true, message: "مدیر کمکی اتاق تنظیم شد.", assistant: { ...saved.rows[0], username: target.rows[0].username, displayName: target.rows[0].display_name } });
+  } catch (error) {
+    console.error("Creator assistant assignment failed:", error.message);
+    res.status(503).json({ success: false, message: "تنظیم مدیر کمکی انجام نشد." });
+  }
+});
+app.delete("/api/creator/rooms/:roomId/assistant", authenticate, requireBlogger, creatorRoomWriteLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  try {
+    const removed = await pool.query(
+      `DELETE FROM creator_live_room_assistants a
+       USING creator_live_rooms r
+       WHERE a.room_id = r.id AND a.room_id = $1 AND r.creator_user_id = $2
+       RETURNING a.assistant_user_id AS "assistantUserId"`,
+      [roomId, req.user.sub]
+    );
+    if (!removed.rowCount) return res.status(404).json({ success: false, message: "مدیر کمکی فعالی برای این اتاق ثبت نشده است." });
+    await pool.query(
+      "INSERT INTO creator_live_room_events (room_id, actor_user_id, event_type, event_data) VALUES ($1, $2, 'assistant_removed', $3::jsonb)",
+      [roomId, req.user.sub, JSON.stringify({ assistantUserId: removed.rows[0].assistantUserId })]
+    );
+    res.json({ success: true, message: "مدیر کمکی از اتاق برداشته شد." });
+  } catch (error) {
+    console.error("Creator assistant removal failed:", error.message);
+    res.status(503).json({ success: false, message: "حذف مدیر کمکی انجام نشد." });
+  }
+});
+
 const hostPresenceLimit = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false });
 app.post("/api/creator/rooms/:roomId/heartbeat", authenticate, requireBlogger, hostPresenceLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
