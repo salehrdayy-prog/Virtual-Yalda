@@ -1475,33 +1475,30 @@ app.post("/api/rooms/:roomId/chat", authenticate, roomChatWriteLimit, async (req
     res.status(503).json({ success: false, message: "ارسال پیام در اتاق ممکن نشد." });
   }
 });
-app.post("/api/creator/rooms/:roomId/chat-settings", authenticate, requireBlogger, creatorRoomWriteLimit, async (req, res) => {
+app.post("/api/creator/rooms/:roomId/chat-settings", authenticate, creatorRoomWriteLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
   const enabled = req.body && req.body.enabled;
   const notice = String(req.body && req.body.notice || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F<>]/g, "").trim().slice(0, 500);
   if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
   if (typeof enabled !== "boolean") return res.status(400).json({ success: false, message: "وضعیت چت معتبر نیست." });
   if (!enabled && notice.length < 5) return res.status(400).json({ success: false, message: "برای بستن چت، پیام اطلاع‌رسانی به مهمان‌ها را بنویس." });
+  const actorId = String(req.user.role === "blogger" ? req.user.sub : req.user.accountId || "");
+  if (!/^\d+$/.test(actorId)) return res.status(403).json({ success: false, message: "دسترسی مدیریت چت اتاق مجاز نیست." });
   try {
-    const result = await pool.query(
-      `UPDATE creator_live_rooms
-       SET chat_enabled = $3, paused_message = CASE WHEN $3 THEN NULL ELSE $4 END, updated_at = NOW()
-       WHERE id = $1 AND creator_user_id = $2 AND status = 'live'
-       RETURNING chat_enabled AS "chatEnabled", paused_message AS "pausedMessage"`,
-      [roomId, req.user.sub, enabled, notice || null]
-    );
-    if (!result.rowCount) return res.status(404).json({ success: false, message: "اتاق زنده متعلق به این حساب پیدا نشد." });
-    await pool.query(
-      "INSERT INTO creator_live_room_events (room_id, actor_user_id, event_type, event_data) VALUES ($1, $2, $3, $4::jsonb)",
-      [roomId, req.user.sub, enabled ? "room_chat_enabled" : "room_chat_paused", JSON.stringify({ notice: notice || null })]
-    );
+    const access = await pool.query("SELECT r.creator_user_id, EXISTS (SELECT 1 FROM creator_live_room_assistants a WHERE a.room_id = r.id AND a.assistant_user_id = $2 AND a.can_restrict_chat = TRUE AND (r.host_return_deadline IS NULL OR a.can_manage_during_host_absence = TRUE)) AS assistant_allowed FROM creator_live_rooms r WHERE r.id = $1 AND r.status = 'live' AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW()) LIMIT 1", [roomId, actorId]);
+    if (!access.rowCount) return res.status(404).json({ success: false, message: "اتاق زنده پیدا نشد." });
+    const isOwner = req.user.role === "blogger" && String(access.rows[0].creator_user_id) === actorId;
+    const isAssistant = req.user.role === "guest" && access.rows[0].assistant_allowed;
+    if (!isOwner && !isAssistant) return res.status(403).json({ success: false, message: "برای تغییر چت این اتاق دسترسی لازم را نداری." });
+    const result = await pool.query("UPDATE creator_live_rooms SET chat_enabled = $2, paused_message = CASE WHEN $2 THEN NULL ELSE $3 END, updated_at = NOW() WHERE id = $1 AND status = 'live' RETURNING chat_enabled AS \"chatEnabled\", paused_message AS \"pausedMessage\"", [roomId, enabled, notice || null]);
+    if (!result.rowCount) return res.status(404).json({ success: false, message: "اتاق زنده پیدا نشد." });
+    await pool.query("INSERT INTO creator_live_room_events (room_id, actor_user_id, event_type, event_data) VALUES ($1, $2, $3, $4::jsonb)", [roomId, actorId, enabled ? "room_chat_enabled" : "room_chat_paused", JSON.stringify({ notice: notice || null, actorRole: req.user.role })]);
     res.json({ success: true, ...result.rows[0] });
   } catch (error) {
     console.error("Room chat settings update failed:", error.message);
     res.status(503).json({ success: false, message: "تغییر وضعیت چت اتاق ممکن نشد." });
   }
 });
-
 
 const gameResultLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 40, standardHeaders: "draft-7", legacyHeaders: false });
 const validMiniGameKeys = new Set(["quiz", "riddle", "memory", "word", "truth", "sequence"]);
