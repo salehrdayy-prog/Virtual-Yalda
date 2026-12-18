@@ -72,7 +72,7 @@ If GitHub Pages hosts the frontend separately from the API, set `window.VIRTUAL_
 - Guest dashboard summary: live audio/video room counts, waiting-host rooms, closed rooms, unread notifications, favorites, and registered-user presence.
 - Audio/video room browsing and joining, room chat, polls, call controls, and post-room feedback.
 - Public chat. New messages are associated with the registered account so the sender's display name can open their public profile. Older chat messages created before migration 031 may not have a profile link.
-- Public profiles, privacy controls, comments, reactions, favorites, and user reports.
+- Public profiles, privacy controls, comments, reactions, favorites, user reports, report history, and an interactive guest walkthrough.
 - Notification list, read/unread state, and notification preferences.
 - Mini-game score submission, personal bests/recent history, and online leaderboards.
 - Hafez fortune activity with short public-domain verses and a non-scored reflective reading.
