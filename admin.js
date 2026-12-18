@@ -144,7 +144,8 @@ document.addEventListener("DOMContentLoaded",()=>{
  $("adminLoginForm").addEventListener("submit",login);
  $("adminLogout").addEventListener("click",logout);
  $("adminStatusFilter").addEventListener("change",loadRequests);
- $("refreshRooms").addEventListener("click",loadRoomMonitor);$("refreshAudit").addEventListener("click",loadAudit);\n  $("refreshUserReports").addEventListener("click",loadUserReports);$("userReportStatusFilter").addEventListener("change",loadUserReports);
+ $("refreshRooms").addEventListener("click",loadRoomMonitor);$("refreshAudit").addEventListener("click",loadAudit);
+  $("refreshUserReports").addEventListener("click",loadUserReports);$("userReportStatusFilter").addEventListener("change",loadUserReports);
  if(token()){showPanel(true);loadRequests();loadRoomMonitor();loadAudit();loadUserReports()}else showPanel(false);
 });
 })();
