@@ -45,9 +45,11 @@
     const failures=[];
     if(jobs[0].status==="fulfilled"){
       const rooms=Array.isArray(jobs[0].value.rooms)?jobs[0].value.rooms:[];
-      const active=rooms.filter(room=>!["ended","cancelled"].includes(room.status)&&!room.hostAway);
+      const active=rooms.filter(room=>room.status==="live"&&!room.hostAway);
       setNumber("guestVideoRoomCount",active.filter(room=>room.roomType==="video").length);
       setNumber("guestAudioRoomCount",active.filter(room=>room.roomType==="audio").length);
+      setNumber("guestWaitingRoomCount",rooms.filter(room=>room.status==="live"&&room.hostAway).length);
+      setNumber("guestClosedRoomCount",rooms.filter(room=>["ended","cancelled"].includes(room.status)).length);
     }else failures.push("اتاق‌ها");
     if(jobs[1].status==="fulfilled"){
       const count=Number(jobs[1].value.unreadCount)||0;
