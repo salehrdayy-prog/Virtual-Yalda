@@ -52,7 +52,7 @@ hard:[["۲، ۶، ۱۲، ۲۰، ۳۰، ؟",["۴۲","۴۰","۴۴","۴۸"],0],["۱
 const words={easy:[["تارنا","انار"],["داوه","هوا"],["بش","شب"],["باکت","کتاب"]],medium:[["فحاظ","حافظ"],["ماتسز","زمستان"],["دروخ","خورد"],["دیرما","امید"]],hard:[["بلاقنا","انقلاب"],["یگدزنا","زندگی"],["رواش","شعرو؟"],["تسار","ستاره"]]};
 const seqWord={easy:[["رانا","انار"],["بش","شب"],["باکت","کتاب"],["وتت","توت"]],medium:[["فحاظ","حافظ"],["ماتسزن","زمستان"],["دروخ","خورد"],["ربص","صبر"]],hard:[["بلاقنا","انقلاب"],["یگدزن","زندگی"],["تارهس","ستاره"]]};
 let mode="quiz",difficulty="easy",index=0,score=0,locked=false,round=[],timer=null,timeLeft=0,first=null,matched=0,moves=0,memory=[],roundStartedAt=Date.now(),memorySaved=false;
-const labels={quiz:"مسابقه اطلاعات",riddle:"چیستان",memory:"بازی حافظه",word:"کلمه‌سازی",truth:"درست یا نادرست",sequence:"الگویابی"};
+const labels={quiz:"مسابقه اطلاعات",riddle:"چیستان",memory:"بازی حافظه",word:"کلمه‌سازی",truth:"درست یا نادرست",sequence:"الگویابی",fortune:"فال حافظ"};
 function records(){try{return JSON.parse(localStorage.getItem(STORE)||"{}")}catch{return {}}}
 function saveRecord(key,value){const all=records();all[key]=Math.max(Number(all[key]||0),value);localStorage.setItem(STORE,JSON.stringify(all))}
 function key(){return mode+"_"+difficulty}
@@ -60,9 +60,22 @@ function stopTimer(){if(timer){clearInterval(timer);timer=null}}
 function shuffle(a){return [...a].sort(()=>Math.random()-.5)}
 function showTabs(){document.querySelectorAll(".game-tab").forEach(b=>b.classList.toggle("active",b.dataset.game===mode));document.querySelectorAll(".difficulty-btn").forEach(b=>b.classList.toggle("active",b.dataset.difficulty===difficulty))}
 function setMode(m){mode=m;showTabs();start();loadLeaderboard()}
-function start(){stopTimer();roundStartedAt=Date.now();memorySaved=false;if(mode==="memory")return startMemory();index=0;score=0;locked=false;
+function start(){stopTimer();roundStartedAt=Date.now();memorySaved=false;if(mode==="fortune")return drawFortune();if(mode==="memory")return startMemory();index=0;score=0;locked=false;
  if(mode==="word"){round=shuffle(seqWord[difficulty]).slice(0,difficulty==="hard"?3:4);drawWord();return}
  round=shuffle(banks[mode][difficulty]).slice(0,mode==="quiz"&&difficulty==="hard"?10:mode==="quiz"?5:mode==="riddle"&&difficulty==="hard"?4:5);drawQuestion()}
+function drawFortune(){
+ const fortunes=[
+  {verse:"یوسف گمگشته بازآید به کنعان غم مخور\\nکلبه احزان شود روزی گلستان غم مخور",meaning:"این فال یادآوری می‌کند که روزهای دشوار همیشگی نیستند. با امید، صبر و تلاش، برای بهترشدن اوضاع قدم بردار."},
+  {verse:"رسید مژده که ایام غم نخواهد ماند\\nچنان نماند و چنین نیز هم نخواهد ماند",meaning:"تغییر بخشی از زندگی است. اگر امروز شرایط مطابق میل تو نیست، ناامید نشو و فرصت‌های تازه را ببین."},
+  {verse:"دوش وقت سحر از غصه نجاتم دادند\\nو اندر آن ظلمت شب آب حیاتم دادند",meaning:"گاهی یک نگاه تازه یا کمک به‌موقع می‌تواند راهی تازه پیش پایت بگذارد. برای شنیدن تجربه‌های خوب آماده باش."},
+  {verse:"بر سر آنم که گر ز دست برآید\\nدست به کاری زنم که غصه سرآید",meaning:"به‌جای منتظرماندن، یک قدم کوچک و عملی بردار. پشتکار و تصمیم درست می‌تواند شرایط را تغییر دهد."}
+ ];
+ const item=fortunes[Math.floor(Math.random()*fortunes.length)];
+ $("gamePanel").innerHTML='<div class="game-result"><span class="section-kicker">🍉 فال شب یلدا</span><h2>فال حافظ</h2><blockquote class="fortune-verse"></blockquote><p class="game-feedback fortune-meaning"></p><p class="local-note">برداشت کوتاه و نمادین برای سرگرمی و تأمل؛ تصمیم‌های مهم را بر پایه فال نگیر.</p><button class="game-action" id="newFortune">گرفتن فال تازه</button></div>';
+ $("gamePanel").querySelector(".fortune-verse").textContent=item.verse;
+ $("gamePanel").querySelector(".fortune-meaning").textContent=item.meaning;
+ $("newFortune").addEventListener("click",drawFortune);
+}
 function drawQuestion(){
  if(index>=round.length){finish();return}
  const q=round[index],answers=shuffle(q[1].map((text,answerIndex)=>({text,correct:answerIndex===q[2]}))),correctIndex=answers.findIndex(answer=>answer.correct),limit=difficulty==="hard"?15:difficulty==="medium"?22:30;
@@ -102,6 +115,7 @@ async function saveGameResult(finalScore){
 async function loadLeaderboard(){
  const panel=document.getElementById("leaderboardList");
  if(!panel)return;
+ if(mode==="fortune"){panel.textContent="فال حافظ امتیاز و رتبه‌بندی ندارد.";return;}
  const api=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\/+$/,"");
  const token=localStorage.getItem("virtual_yalda_token")||"";
  if(!api||!token){panel.textContent="برای دیدن رتبه‌بندی آنلاین وارد حساب شو.";return}
