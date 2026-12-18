@@ -1,4 +1,4 @@
-import { Room, RoomEvent, VideoPresets, createLocalAudioTrack } from "https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.esm.mjs";
+import { Room, RoomEvent, Track, VideoPresets, createLocalAudioTrack } from "https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.esm.mjs";
 const $=id=>document.getElementById(id);
 const API=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\/+$/,"");
 const token=()=>localStorage.getItem("virtual_yalda_token")||"";
@@ -112,7 +112,7 @@ function renderPeople(){
 function attach(track){
  const element=track.attach();
  if(track.kind==="video"){
-  element.autoplay=true;element.playsInline=true;element.style.width="100%";element.style.maxHeight="440px";element.style.objectFit="contain";
+  element.autoplay=true;element.playsInline=true;element.style.width="100%";element.style.maxHeight="440px";element.style.objectFit="contain";element.style.transform=track.source===Track.Source.Camera?"scaleX(-1)":"none";element.style.transformOrigin="center";
   $("assistantRoomStage").append(element);
  }else{element.autoplay=true;element.style.display="none";$("assistantRoomStage").append(element)}
 }
