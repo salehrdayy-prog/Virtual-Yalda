@@ -4,7 +4,7 @@ const API=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\/+$/,"");
 const token=()=>localStorage.getItem("virtual_yalda_token")||"";
 const user=()=>{try{return JSON.parse(localStorage.getItem("virtual_yalda_user")||"null")}catch{return null}};
 const $=id=>document.getElementById(id);
-let rooms=[],current=null,detail=null,busy=false;
+let rooms=[],current=null,detail=null,busy=false,renderedRoundId=null,renderedAnswered=null;
 async function request(path,method="GET",body){
  const response=await fetch(API+path,{method,headers:{Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,cache:"no-store"});
  const data=await response.json().catch(()=>({}));
@@ -45,6 +45,7 @@ async function createRoom(event){
  finally{button.disabled=false}
 }
 function renderRound(round){
+ renderedRoundId=round?String(round.id):null;renderedAnswered=round?Boolean(round.myAnswered):null;
  const panel=$("multiQuestion");panel.replaceChildren();panel.hidden=!round;
  if(!round)return;
  const title=document.createElement("h3");title.textContent="مرحله "+round.roundNumber+" از ۵ · "+round.question;panel.append(title);
@@ -95,7 +96,24 @@ async function openRoom(id){
 }
 async function refreshCurrent(){
  if(current===null||document.hidden)return;
- try{await openRoom(current)}catch{}
+ try{
+  const data=await request("/api/recreation/rooms/"+encodeURIComponent(current));
+  detail=data.room;
+  const players=$("multiPlayers");players.replaceChildren();
+  data.participants.forEach(player=>{
+   const card=document.createElement("div");card.className="multi-player";
+   card.textContent=player.displayName+" · "+player.score+" امتیاز"+(player.placement?" · رتبه "+player.placement:"");
+   players.append(card);
+  });
+  const mine=data.participants.find(player=>String(player.userId)===String(user()?.id));
+  $("multiJoinButton").hidden=Boolean(mine)||detail.status!=="waiting";
+  $("multiStartButton").hidden=String(detail.ownerUserId)!==String(user()?.id)||detail.status!=="waiting";
+  $("multiStartButton").disabled=data.participants.length<Number(detail.minPlayers);
+  const round=data.currentRound;
+  if(!round||String(round.id)!==String(renderedRoundId)||Boolean(round.myAnswered)!==Boolean(renderedAnswered)||round.status==="completed")renderRound(round);
+  if(detail.status==="completed")$("multiDetailStatus").textContent="بازی پایان یافته است.";
+  else if(round)$("multiDetailStatus").textContent=round.myAnswered?"پاسخت ثبت شده است. منتظر بقیه بازیکنان بمان.":"پاسخ‌های ثبت‌شده: "+round.answeredCount+" نفر.";
+ }catch{}
 }
 async function joinRoom(){
  $("multiJoinButton").disabled=true;
