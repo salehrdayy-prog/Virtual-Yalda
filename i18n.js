@@ -796,6 +796,20 @@
   "چالش‌های فعال به‌روز هستند.": "Active challenges are up to date.",
   "فعلاً چالش فعالی برای شرکت وجود ندارد.": "There are currently no active challenges to join."
 });
+ Object.assign(dictionary,{
+  "گزارش‌های من | شب یلدای مجازی": "My reports | Virtual Yalda",
+  "گزارش‌هایی که فرستاده‌ام": "Reports I submitted",
+  "وضعیت گزارش‌های ثبت‌شده درباره کاربران را می‌توانی از این بخش پیگیری کنی. اطلاعات گزارش فقط برای خودت و مدیریت قابل مشاهده است.": "Track the status of reports you submitted about users. Report details are visible only to you and the administrators.",
+  "در حال دریافت گزارش‌ها...": "Loading reports...",
+  "هنوز گزارشی ارسال نکرده‌ای.": "You have not submitted any reports yet.",
+  "تعداد گزارش‌ها:": "Number of reports:",
+  "در انتظار بررسی": "Pending review",
+  "بررسی‌شده": "Reviewed",
+  "اقدام انجام شد": "Action taken",
+  "مختومه": "Closed",
+  "دسته‌بندی:": "Category:",
+  "تاریخ ارسال:": "Submitted:"
+});
  const reverse=Object.fromEntries(Object.entries(dictionary).map(([fa,en])=>[en,fa]));
  const $=(selector,root=document)=>root.querySelector(selector);
  const clean=value=>String(value||"").replace(/\s+/g," ").trim();
