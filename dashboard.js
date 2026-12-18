@@ -40,7 +40,9 @@
     const jobs=await Promise.allSettled([
       api("/api/rooms/live"),
       api("/api/notifications"),
-      api("/api/favorites")
+      api("/api/favorites"),
+      api("/api/challenges"),
+      api("/api/games/my-results")
     ]);
     const failures=[];
     if(jobs[0].status==="fulfilled"){
@@ -60,6 +62,14 @@
       const favorites=Array.isArray(jobs[2].value.favorites)?jobs[2].value.favorites:[];
       setNumber("guestFavoriteCount",favorites.length);
     }else failures.push("علاقه‌مندی‌ها");
+    if(jobs[3].status==="fulfilled"){
+      const challenges=Array.isArray(jobs[3].value.challenges)?jobs[3].value.challenges:[];
+      setNumber("guestChallengeCount",challenges.length);
+    }else failures.push("چالش‌ها");
+    if(jobs[4].status==="fulfilled"){
+      const records=Array.isArray(jobs[4].value.summary)?jobs[4].value.summary:[];
+      setNumber("guestGameRecordCount",records.reduce((total,item)=>total+(Number(item.gamesPlayed)||0),0));
+    }else failures.push("رکوردهای بازی");
     $("dashboardPanelStatus").textContent=failures.length?"بخشی از اطلاعات موقتاً دریافت نشد: "+failures.join("، "):"همه بخش‌های پنل به‌روز هستند.";
     summaryBusy=false;
   }
