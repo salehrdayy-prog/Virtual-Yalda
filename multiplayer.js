@@ -91,7 +91,7 @@ async function openRoom(id){
   $("multiLeaveButton").hidden=!mine||!["waiting","in_progress"].includes(detail.status);
   $("multiStartButton").disabled=data.participants.length<Number(detail.minPlayers);
   renderRound(data.currentRound);
-  $("multiDetailStatus").textContent=detail.status==="completed"?"بازی پایان یافته است.":detail.status==="waiting"?"برای شروع، بازیکنان لازم باید به اتاق بپیوندند.":"منتظر پاسخ بازیکنان هستیم.";
+  $("multiDetailStatus").textContent=detail.status==="completed"?"بازی پایان یافته است.":detail.status==="in_progress"&&!mine?"این مسابقه شروع شده و پرسش‌ها فقط برای بازیکنان حاضر نمایش داده می‌شود.":detail.status==="waiting"?"برای شروع، بازیکنان لازم باید به اتاق بپیوندند.":"منتظر پاسخ بازیکنان هستیم.";
   $("multiDetail").hidden=false;$("multiRoomList").hidden=true;$("multiCreateForm").parentElement.hidden=true;
  }catch(error){status(error.message||"بازکردن اتاق ممکن نشد.")}
 }
@@ -140,7 +140,8 @@ async function startRoom(){
 }
 document.addEventListener("DOMContentLoaded",()=>{
  if(!token()||user()?.role!=="guest"){location.replace("index.html");return}
- $("multiGameKey").addEventListener("change",()=>{$("multiCapacity").value=$("multiGameKey").value==="trivia_duel"?"2":"4";$("multiCapacity").disabled=$("multiGameKey").value==="trivia_duel"});
+ const syncCapacity=()=>{const duel=$("multiGameKey").value==="trivia_duel";$("multiCapacity").value=duel?"2":($("multiCapacity").value==="2"?"4":$("multiCapacity").value);$("multiCapacity").disabled=duel;$("multiCapacity").querySelector("option[value=\"2\"]").disabled=!duel};
+ $("multiGameKey").addEventListener("change",syncCapacity);syncCapacity();
  $("multiCreateForm").addEventListener("submit",createRoom);
  $("multiJoinButton").addEventListener("click",joinRoom);
  $("multiStartButton").addEventListener("click",startRoom);
