@@ -75,7 +75,8 @@ jobs:
             029_registered_presence.sql \
             030_user_reports.sql \
             031_guest_chat_account_links.sql \
-            032_challenge_participants.sql
+            032_challenge_participants.sql \
+            033_recreation_quiz_catalog.sql
           do
             echo "Applying $file"
             psql -v ON_ERROR_STOP=1 -f "$file"
