@@ -1787,7 +1787,11 @@ app.get("/api/recreation/rooms", authenticate, requireGuest, guestRoomLimit, asy
        JOIN recreation_catalog c ON c.id = r.game_id
        JOIN users u ON u.id = r.owner_user_id
        LEFT JOIN recreation_room_participants p ON p.room_id = r.id
-       WHERE r.status IN ('waiting','in_progress')
+       WHERE (r.status IN ('waiting','in_progress')
+              OR (r.status = 'completed' AND EXISTS (
+                   SELECT 1 FROM recreation_room_participants history
+                   WHERE history.room_id = r.id AND history.user_id = $1
+                 )))
          AND ($2 = '' OR c.game_key = $2)
        GROUP BY r.id, c.id, u.id
        ORDER BY CASE WHEN r.status = 'in_progress' THEN 0 ELSE 1 END, r.created_at DESC
