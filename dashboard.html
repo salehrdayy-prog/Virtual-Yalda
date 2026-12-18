@@ -4,38 +4,96 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#100b12">
-  <title>داشبورد مهمان | شب یلدای مجازی</title>
+  <title>پنل مهمان | شب یلدای مجازی</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261218-mobilefix1">
+  <link rel="stylesheet" href="style.css?v=20261218-guestpanel1">
   <script defer src="config.js?v=20261217-roomchat1"></script>
-  <script defer src="dashboard.js?v=20261218-presence1"></script>
+  <script defer src="dashboard.js?v=20261218-guestpanel1"></script>
+  <script defer src="presence.js?v=20261218-presence2"></script>
   <script defer src="i18n.js?v=20261218-i18n2"></script>
+  <style>
+    .guest-panel{width:min(1120px,calc(100% - 28px));margin:24px auto 60px}
+    .guest-welcome{position:relative;overflow:hidden;padding:clamp(22px,5vw,42px);border:1px solid #c69a6860;border-radius:22px;background:radial-gradient(circle at 12% 10%,#65304770,transparent 38%),linear-gradient(135deg,#2c1b29,#160f18 75%);box-shadow:0 16px 42px #0004}
+    .guest-welcome h1{font-size:clamp(25px,4vw,36px);margin:8px 0}.guest-welcome p{color:#d0bdcc;line-height:2;font-size:13px;margin:6px 0 15px}
+    .guest-welcome .presence-pill{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border:1px solid #c69a6860;border-radius:999px;background:#120d14a8;font-size:12px}
+    .guest-section{margin-top:24px}.guest-section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.guest-section-head h2{font-size:18px;margin:0}.guest-section-head p{font-size:11px;color:#bdaeb9;margin:0}
+    .guest-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+    .guest-stat{display:flex;flex-direction:column;gap:6px;padding:15px;border:1px solid #c69a6860;border-radius:15px;background:linear-gradient(145deg,#281923,#171018);min-width:0}
+    .guest-stat strong{font-size:25px;color:#f1d29a;font-variant-numeric:tabular-nums}.guest-stat span{font-size:11px;color:#d0bdcc}.guest-stat a{font-size:11px;color:#e5bd75;text-decoration:none}
+    .guest-feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .guest-feature{display:flex;align-items:center;gap:15px;min-width:0;padding:17px;border:1px solid #c69a6860;border-radius:17px;background:linear-gradient(145deg,#281923,#171018);color:#fff;text-decoration:none;transition:border-color .15s,background .15s}
+    .guest-feature:hover,.guest-feature:focus-visible{border-color:#f0c982;background:linear-gradient(145deg,#382231,#1c121d);outline:2px solid #e5bd7550;outline-offset:2px}
+    .guest-feature-icon{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border:1px solid #c69a6870;border-radius:14px;background:#120d14;font-size:24px}
+    .guest-feature-copy{min-width:0;flex:1}.guest-feature-copy strong{display:block;font-size:14px;margin-bottom:4px}.guest-feature-copy span{display:block;font-size:11px;color:#c4b2c0;line-height:1.8}
+    .guest-feature-arrow{color:#e5bd75;font-size:20px}
+    .guest-shortcuts{display:flex;gap:9px;flex-wrap:wrap}
+    .guest-shortcuts a,.guest-shortcuts button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 14px;border:1.5px solid #c69a68;border-radius:11px;background:#211521;color:#f3d9b2;text-decoration:none;font:inherit;font-size:12px;cursor:pointer}
+    .guest-shortcuts a:hover,.guest-shortcuts button:hover{border-color:#ffd58f;background:#392334}
+    .guest-note{padding:15px;border:1px solid #765367;border-radius:15px;background:#1a121b;color:#cbbac5;font-size:12px;line-height:2}
+    .guest-note strong{color:#f1d29a}
+    .guest-panel-status{min-height:22px;color:#e5bd75;font-size:12px;margin:12px 0}
+    @media(max-width:700px){.guest-panel{width:calc(100% - 20px);margin:14px auto 40px}.dashboard-header{gap:9px}.guest-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.guest-feature-grid{grid-template-columns:1fr}.guest-feature{padding:14px}.guest-welcome{border-radius:17px}}
+    @media(prefers-reduced-motion:reduce){.guest-feature{transition:none}}
+  </style>
 </head>
 <body>
   <div class="ambient ambient-one"></div>
   <header class="site-header dashboard-header">
-    <a class="brand" href="index.html"><span class="brand-mark">❋</span><span>شب یلدای مجازی</span></a>
-    <div class="header-tools">
-      <a class="chat-back" href="profile.html">پروفایل</a><a class="chat-back" href="favorites.html">علاقه‌مندی‌ها</a><a class="chat-back" href="advertiser-requests.html">درخواست تبلیغ</a><a class="chat-back" href="notifications.html">اعلان‌ها</a><span class="user-chip" id="dashboardUserName">مهمان</span>
+    <a class="brand" href="dashboard.html"><span class="brand-mark">❋</span><span>شب یلدای مجازی</span></a>
+    <nav class="header-tools" aria-label="دسترسی‌های حساب">
+      <a class="chat-back" href="profile.html">پروفایل من</a>
+      <a class="chat-back" href="favorites.html">علاقه‌مندی‌ها</a>
+      <a class="chat-back" href="notifications.html">اعلان‌ها <span id="headerUnreadCount" aria-label="اعلان خوانده‌نشده"></span></a>
+      <span class="user-chip" id="dashboardUserName">مهمان</span>
       <button class="button button-outline logout-button" id="dashboardLogout" type="button">خروج</button>
-    </div>
+    </nav>
   </header>
-  <main class="guest-dashboard dashboard-page">
-    <section class="dashboard-welcome">
-      <span class="section-kicker">شب یلدای مجازی</span>
+  <main class="guest-panel">
+    <section class="guest-welcome">
+      <span class="section-kicker">پنل مهمان · شب یلدای مجازی</span>
       <h1>خوش آمدی <span id="dashboardDisplayName">مهمان</span></h1>
-      <p>به جشن شب یلدا خوش آمدی. از بخش‌های زیر دیدن کن.</p>
+      <p>از اینجا می‌توانی وارد بازی‌ها شوی، دورهمی‌های صوتی و تصویری را پیدا کنی، در چت عمومی گفت‌وگو کنی و حساب کاربری‌ات را مدیریت کنی.</p>
       <div class="presence-pill" aria-live="polite"><span class="presence-dot"></span><strong id="dashboardPresenceCount">—</strong><span>کاربر ثبت‌نام‌شده آنلاین</span></div>
     </section>
-    <section class="dashboard-grid" aria-label="بخش‌های جشن">
-      <a class="dashboard-card dashboard-card-link" href="games.html"><span class="dashboard-icon">🎮</span><h2>سرگرمی‌ها</h2><p>بازی‌ها و فعالیت‌های یلدایی</p><span class="dashboard-status">شروع بازی</span></a>
-      <a class="dashboard-card dashboard-card-link" href="rooms.html?type=video"><span class="dashboard-icon">📹</span><h2>اتاق‌های ویدئویی</h2><p>دورهمی تصویری با بلاگرها</p><span class="dashboard-status">مشاهده اتاق‌ها</span></a>
-      <a class="dashboard-card dashboard-card-link" href="rooms.html?type=audio"><span class="dashboard-icon">🎙️</span><h2>اتاق‌های صوتی</h2><p>گفت‌وگو و دورهمی صوتی</p><span class="dashboard-status">مشاهده اتاق‌ها</span></a>
-      <a class="dashboard-card dashboard-card-link" href="chat.html"><span class="dashboard-icon">💬</span><h2>چت عمومی</h2><p>گفت‌وگوی عمومی شرکت‌کنندگان</p><span class="dashboard-status">ورود به چت</span></a>
+
+    <section class="guest-section" aria-labelledby="guestOverviewTitle">
+      <div class="guest-section-head"><h2 id="guestOverviewTitle">نمای کلی فعالیت‌ها</h2><p>اطلاعات با تازه‌سازی خودکار به‌روز می‌شوند.</p></div>
+      <div class="guest-stats">
+        <article class="guest-stat"><strong id="guestVideoRoomCount">—</strong><span>اتاق تصویری در حال برگزاری</span><a href="rooms.html?type=video">مشاهده اتاق‌ها</a></article>
+        <article class="guest-stat"><strong id="guestAudioRoomCount">—</strong><span>اتاق صوتی در حال برگزاری</span><a href="rooms.html?type=audio">مشاهده اتاق‌ها</a></article>
+        <article class="guest-stat"><strong id="guestUnreadCount">—</strong><span>اعلان خوانده‌نشده</span><a href="notifications.html">رفتن به اعلان‌ها</a></article>
+        <article class="guest-stat"><strong id="guestFavoriteCount">—</strong><span>پروفایل ذخیره‌شده</span><a href="favorites.html">دیدن علاقه‌مندی‌ها</a></article>
+      </div>
+      <p id="dashboardPanelStatus" class="guest-panel-status" role="status" aria-live="polite"></p>
     </section>
-    <p class="dashboard-note">بازی‌ها و چت عمومی در دسترس‌اند. فهرست اتاق‌های صوتی و تصویری، اتاق‌های در انتظار بازگشت وبلاگر و اتاق‌های بسته‌شده را نمایش می‌دهد.</p>
+
+    <section class="guest-section" aria-labelledby="guestActivitiesTitle">
+      <div class="guest-section-head"><h2 id="guestActivitiesTitle">بخش‌های جشن</h2><p>برای ورود، کارت موردنظر را انتخاب کن.</p></div>
+      <div class="guest-feature-grid">
+        <a class="guest-feature" href="games.html"><span class="guest-feature-icon">🎮</span><span class="guest-feature-copy"><strong>سرگرمی‌ها و چالش‌ها</strong><span>مسابقه اطلاعات، چیستان، حافظه، کلمه‌سازی، درست یا نادرست و الگویابی</span></span><span class="guest-feature-arrow" aria-hidden="true">←</span></a>
+        <a class="guest-feature" href="rooms.html?type=video"><span class="guest-feature-icon">📹</span><span class="guest-feature-copy"><strong>اتاق‌های ویدئویی</strong><span>دیدن اتاق‌های زنده، انتظار بازگشت میزبان و اتاق‌های بسته‌شده</span></span><span class="guest-feature-arrow" aria-hidden="true">←</span></a>
+        <a class="guest-feature" href="rooms.html?type=audio"><span class="guest-feature-icon">🎙️</span><span class="guest-feature-copy"><strong>اتاق‌های صوتی</strong><span>پیوستن به گفت‌وگوهای صوتی و مدیریت میکروفون خودت</span></span><span class="guest-feature-arrow" aria-hidden="true">←</span></a>
+        <a class="guest-feature" href="chat.html"><span class="guest-feature-icon">💬</span><span class="guest-feature-copy"><strong>چت عمومی</strong><span>گفت‌وگو با شرکت‌کنندگان با نام نمایشی ثبت‌شده</span></span><span class="guest-feature-arrow" aria-hidden="true">←</span></a>
+      </div>
+    </section>
+
+    <section class="guest-section" aria-labelledby="guestAccountTitle">
+      <div class="guest-section-head"><h2 id="guestAccountTitle">حساب و ارتباطات</h2><p>تنظیمات و فعالیت‌های حساب</p></div>
+      <div class="guest-shortcuts">
+        <a href="profile.html">ویرایش پروفایل و حریم خصوصی</a>
+        <a href="favorites.html">مدیریت علاقه‌مندی‌ها</a>
+        <a href="notifications.html">اعلان‌ها و تنظیمات آن‌ها</a>
+        <a href="advertiser-requests.html">درخواست‌های تبلیغاتی من</a>
+        <a href="index.html#guide">راهنمای سایت</a>
+      </div>
+    </section>
+
+    <section class="guest-section guest-note">
+      <strong>یادآوری امنیت و حریم خصوصی:</strong>
+      میکروفون و دوربین هنگام ورود به اتاق خاموش‌اند و فقط با انتخاب خودت فعال می‌شوند. اطلاعات پروفایلت را از بخش حریم خصوصی کنترل کن. اگر با رفتار نامناسبی روبه‌رو شدی، از صفحه پروفایل همان کاربر گزینه «گزارش این کاربر» را بزن.
+    </section>
   </main>
   <div class="toast" id="dashboardToast" role="status" aria-live="polite"></div>
 </body>
