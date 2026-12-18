@@ -1325,7 +1325,7 @@ app.get("/api/challenges", authenticate, requireGuest, guestRoomLimit, async (re
 app.post("/api/challenges/:challengeId/join", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   const challengeId = String(req.params.challengeId || "");
   const teamId = req.body && req.body.teamId != null ? String(req.body.teamId) : "";
-  if (!/^\\d+$/.test(challengeId) || !Number.isSafeInteger(Number(challengeId))) {
+  if (!/^\d+$/.test(challengeId) || !Number.isSafeInteger(Number(challengeId))) {
     return res.status(400).json({ success: false, message: "شناسه چالش معتبر نیست." });
   }
   const client = await pool.connect();
@@ -1341,7 +1341,7 @@ app.post("/api/challenges/:challengeId/join", authenticate, requireGuest, guestR
     }
     const challengeType = challenge.rows[0].challengeType;
     if (challengeType === "team") {
-      if (!/^\\d+$/.test(teamId)) {
+      if (!/^\d+$/.test(teamId)) {
         await client.query("ROLLBACK");
         return res.status(400).json({ success: false, message: "برای ورود به چالش گروهی، یک گروه را انتخاب کن." });
       }
@@ -1379,7 +1379,7 @@ app.post("/api/challenges/:challengeId/join", authenticate, requireGuest, guestR
 
 app.get("/api/challenges/:challengeId", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   const challengeId = String(req.params.challengeId || "");
-  if (!/^\\d+$/.test(challengeId) || !Number.isSafeInteger(Number(challengeId))) {
+  if (!/^\d+$/.test(challengeId) || !Number.isSafeInteger(Number(challengeId))) {
     return res.status(400).json({ success: false, message: "شناسه چالش معتبر نیست." });
   }
   try {
@@ -1430,8 +1430,8 @@ app.post("/api/challenges/:challengeId/answers", authenticate, requireGuest, gue
   const challengeId = String(req.params.challengeId || "");
   const questionId = String(req.body && req.body.questionId || "");
   const selectedOptionId = req.body && req.body.selectedOptionId != null ? String(req.body.selectedOptionId) : "";
-  const answerText = String(req.body && req.body.answerText || "").normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F<>]/g, "").trim().slice(0, 3000);
-  if (!/^\\d+$/.test(challengeId) || !/^\\d+$/.test(questionId) || !Number.isSafeInteger(Number(challengeId)) || !Number.isSafeInteger(Number(questionId))) {
+  const answerText = String(req.body && req.body.answerText || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F<>]/g, "").trim().slice(0, 3000);
+  if (!/^\d+$/.test(challengeId) || !/^\d+$/.test(questionId) || !Number.isSafeInteger(Number(challengeId)) || !Number.isSafeInteger(Number(questionId))) {
     return res.status(400).json({ success: false, message: "شناسه چالش یا پرسش معتبر نیست." });
   }
   try {
@@ -1449,7 +1449,7 @@ app.post("/api/challenges/:challengeId/answers", authenticate, requireGuest, gue
     if (!question.rowCount) return res.status(404).json({ success: false, message: "پرسش متعلق به این چالش نیست." });
     let optionId = null, textAnswer = null;
     if (question.rows[0].questionType === "multiple_choice") {
-      if (!/^\\d+$/.test(selectedOptionId)) return res.status(400).json({ success: false, message: "یک گزینه را انتخاب کن." });
+      if (!/^\d+$/.test(selectedOptionId)) return res.status(400).json({ success: false, message: "یک گزینه را انتخاب کن." });
       const option = await pool.query("SELECT id FROM challenge_question_options WHERE id = $1 AND question_id = $2 LIMIT 1", [selectedOptionId, questionId]);
       if (!option.rowCount) return res.status(400).json({ success: false, message: "گزینه انتخاب‌شده معتبر نیست." });
       optionId = selectedOptionId;
@@ -1475,7 +1475,7 @@ app.post("/api/challenges/:challengeId/answers", authenticate, requireGuest, gue
 
 app.post("/api/challenges/:challengeId/submit", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   const challengeId = String(req.params.challengeId || "");
-  if (!/^\\d+$/.test(challengeId) || !Number.isSafeInteger(Number(challengeId))) {
+  if (!/^\d+$/.test(challengeId) || !Number.isSafeInteger(Number(challengeId))) {
     return res.status(400).json({ success: false, message: "شناسه چالش معتبر نیست." });
   }
   try {
