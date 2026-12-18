@@ -1350,8 +1350,9 @@ app.post("/api/challenges/:challengeId/join", authenticate, requireGuest, guestR
   if (!/^\d+$/.test(challengeId) || !Number.isSafeInteger(Number(challengeId))) {
     return res.status(400).json({ success: false, message: "شناسه چالش معتبر نیست." });
   }
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query("BEGIN");
     const challenge = await client.query(
       "SELECT id, challenge_type AS \"challengeType\" FROM challenges WHERE id = $1 AND status IN ('published','active') AND (starts_at IS NULL OR starts_at <= NOW()) AND (ends_at IS NULL OR ends_at > NOW()) FOR UPDATE",
@@ -1391,11 +1392,11 @@ app.post("/api/challenges/:challengeId/join", authenticate, requireGuest, guestR
     await client.query("COMMIT");
     res.status(200).json({ success: true, message: "با موفقیت به چالش پیوستی." });
   } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
+    if (client) await client.query("ROLLBACK").catch(() => {});
     console.error("Guest challenge join failed:", error.message);
     res.status(503).json({ success: false, message: "پیوستن به چالش ممکن نشد." });
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 
@@ -1551,8 +1552,9 @@ app.post("/api/story-rooms", authenticate, requireGuest, guestRoomLimit, async (
   if (title.length < 3 || !Number.isInteger(maxPlayers) || maxPlayers < 2 || maxPlayers > 30 || !Number.isInteger(turnLimit) || turnLimit < 1 || turnLimit > 20) {
     return res.status(400).json({ success: false, message: "عنوان، ظرفیت یا تعداد نوبت‌ها معتبر نیست." });
   }
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query("BEGIN");
     const code = crypto.randomUUID().replace(/-/g, "").slice(0, 20).toUpperCase();
     const session = await client.query(
@@ -1570,11 +1572,11 @@ app.post("/api/story-rooms", authenticate, requireGuest, guestRoomLimit, async (
     await client.query("COMMIT");
     res.status(201).json({ success: true, roomId: story.rows[0].id, message: "اتاق داستان گروهی ساخته شد." });
   } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
+    if (client) await client.query("ROLLBACK").catch(() => {});
     console.error("Group story creation failed:", error.message);
     res.status(503).json({ success: false, message: "ساخت اتاق داستان گروهی ممکن نشد." });
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 
@@ -1621,8 +1623,9 @@ app.get("/api/story-rooms/:roomId", authenticate, requireGuest, guestRoomLimit, 
 app.post("/api/story-rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
   if (!/^\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query("BEGIN");
     const room = await client.query(
       "SELECT g.session_id AS \"sessionId\", g.max_players AS \"maxPlayers\", g.story_status AS status FROM group_story_rooms g WHERE g.id = $1 FOR UPDATE",
@@ -1645,11 +1648,11 @@ app.post("/api/story-rooms/:roomId/join", authenticate, requireGuest, guestRoomL
     await client.query("COMMIT");
     res.json({ success: true, message: "به داستان گروهی پیوستی." });
   } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
+    if (client) await client.query("ROLLBACK").catch(() => {});
     console.error("Group story join failed:", error.message);
     res.status(503).json({ success: false, message: "پیوستن به داستان ممکن نشد." });
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 
@@ -1657,8 +1660,9 @@ app.post("/api/story-rooms/:roomId/contributions", authenticate, requireGuest, g
   const roomId = String(req.params.roomId || "");
   const contribution = String(req.body && req.body.contribution || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F<>]/g, "").trim().slice(0, 1200);
   if (!/^\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId)) || contribution.length < 1) return res.status(400).json({ success: false, message: "متن داستان یا شناسه اتاق معتبر نیست." });
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query("BEGIN");
     const room = await client.query("SELECT g.session_id AS \"sessionId\", g.current_turn AS \"currentTurn\", g.story_status AS status FROM group_story_rooms g WHERE g.id = $1 FOR UPDATE", [roomId]);
     if (!room.rowCount || room.rows[0].status !== "open") {
@@ -1685,11 +1689,11 @@ app.post("/api/story-rooms/:roomId/contributions", authenticate, requireGuest, g
     await client.query("COMMIT");
     res.status(201).json({ success: true, message: "بخش داستانت ثبت شد." });
   } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
+    if (client) await client.query("ROLLBACK").catch(() => {});
     console.error("Group story contribution failed:", error.message);
     res.status(503).json({ success: false, message: "ثبت بخش داستان ممکن نشد." });
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 
