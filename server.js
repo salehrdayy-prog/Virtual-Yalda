@@ -2034,6 +2034,37 @@ app.post("/api/recreation/rooms/:roomId/answer", authenticate, requireGuest, gue
   }
 });
 
+app.post("/api/recreation/rooms/:roomId/leave", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const room = await client.query("SELECT id, status FROM recreation_game_rooms WHERE id = $1 FOR UPDATE", [roomId]);
+    if (!room.rowCount || !["waiting","in_progress"].includes(room.rows[0].status)) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ success: false, message: "این اتاق دیگر فعال نیست." });
+    }
+    const participant = await client.query("SELECT id FROM recreation_room_participants WHERE room_id = $1 AND user_id = $2 AND status IN ('joined','ready','playing') LIMIT 1", [roomId, req.user.accountId]);
+    if (!participant.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ success: false, message: "عضویت فعالی در این اتاق پیدا نشد." });
+    }
+    await client.query("UPDATE recreation_game_rooms SET status = 'cancelled', ended_at = NOW(), updated_at = NOW() WHERE id = $1", [roomId]);
+    await client.query("UPDATE recreation_room_participants SET status = 'left', left_at = NOW() WHERE room_id = $1 AND status IN ('joined','ready','playing')", [roomId]);
+    await client.query("UPDATE recreation_rounds SET status = 'cancelled', ended_at = NOW() WHERE room_id = $1 AND status = 'active'", [roomId]);
+    await client.query("COMMIT");
+    res.json({ success: true, message: "با خروج یک بازیکن، این مسابقه پایان یافت." });
+  } catch (error) {
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    console.error("Recreation room leave failed:", error.message);
+    res.status(503).json({ success: false, message: "خروج از اتاق بازی ممکن نشد." });
+  } finally {
+    if (client) client.release();
+  }
+});
+
 app.get("/api/rooms/live", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   try {
     const result = await pool.query(
