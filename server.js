@@ -1432,6 +1432,89 @@ app.get("/api/rooms/:roomId/status", authenticate, requireGuest, guestRoomLimit,
   }
 });
 
+
+app.get("/api/creator/rooms/:roomId/polls", authenticate, requireBlogger, creatorRoomReadLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  try {
+    const room = await pool.query("SELECT id FROM creator_live_rooms WHERE id = $1 AND creator_user_id = $2 AND status = 'live' LIMIT 1", [roomId, req.user.sub]);
+    if (!room.rowCount) return res.status(404).json({ success: false, message: "اتاق زنده متعلق به این حساب پیدا نشد." });
+    const result = await pool.query(
+      "SELECT p.id, p.question, p.options, p.results_visible_to_guests AS \"resultsVisibleToGuests\", p.status, p.created_at AS \"createdAt\", p.closed_at AS \"closedAt\", COUNT(v.id)::int AS \"voteCount\", COALESCE(jsonb_agg(jsonb_build_object('optionIndex', v.option_index, 'votes', 1)) FILTER (WHERE v.id IS NOT NULL), '[]'::jsonb) AS votes FROM creator_live_room_polls p LEFT JOIN creator_live_poll_votes v ON v.poll_id = p.id WHERE p.room_id = $1 GROUP BY p.id ORDER BY p.created_at DESC LIMIT 20",
+      [roomId]
+    );
+    res.json({ success: true, polls: result.rows });
+  } catch (error) {
+    console.error("Creator polls list failed:", error.message);
+    res.status(503).json({ success: false, message: "فهرست نظرسنجی‌ها دریافت نشد." });
+  }
+});
+app.post("/api/creator/rooms/:roomId/polls", authenticate, requireBlogger, creatorRoomWriteLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  const question = String(req.body && req.body.question || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F<>]/g, "").trim().slice(0, 300);
+  const options = Array.isArray(req.body && req.body.options) ? req.body.options.map(value => String(value || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F<>]/g, "").trim().slice(0, 100)).filter(Boolean) : [];
+  const resultsVisible = req.body && req.body.resultsVisibleToGuests !== false;
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  if (question.length < 5 || options.length < 2 || options.length > 10 || options.some(value => value.length < 1) || new Set(options.map(value => value.toLocaleLowerCase("fa"))).size !== options.length) {
+    return res.status(400).json({ success: false, message: "سؤال باید حداقل ۵ نویسه و بین ۲ تا ۱۰ گزینه متفاوت داشته باشد." });
+  }
+  try {
+    const room = await pool.query("SELECT id FROM creator_live_rooms WHERE id = $1 AND creator_user_id = $2 AND status = 'live' LIMIT 1", [roomId, req.user.sub]);
+    if (!room.rowCount) return res.status(404).json({ success: false, message: "اتاق زنده متعلق به این حساب پیدا نشد." });
+    const result = await pool.query("INSERT INTO creator_live_room_polls (room_id, created_by_user_id, question, options, results_visible_to_guests) VALUES ($1, $2, $3, $4::jsonb, $5) RETURNING id, question, options, results_visible_to_guests AS \"resultsVisibleToGuests\", status, created_at AS \"createdAt\"", [roomId, req.user.sub, question, JSON.stringify(options), resultsVisible]);
+    await pool.query("INSERT INTO creator_live_room_events (room_id, actor_user_id, event_type, event_data) VALUES ($1, $2, 'poll_created', $3::jsonb)", [roomId, req.user.sub, JSON.stringify({ pollId: result.rows[0].id })]);
+    res.status(201).json({ success: true, poll: result.rows[0], message: "نظرسنجی برای مهمان‌ها منتشر شد." });
+  } catch (error) {
+    console.error("Creator poll create failed:", error.message);
+    res.status(503).json({ success: false, message: "ساخت نظرسنجی ممکن نشد." });
+  }
+});
+app.post("/api/creator/rooms/:roomId/polls/:pollId/close", authenticate, requireBlogger, creatorRoomWriteLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  const pollId = String(req.params.pollId || "");
+  if (!validRoomId(roomId) || !/^\d+$/.test(pollId)) return res.status(400).json({ success: false, message: "شناسه اتاق یا نظرسنجی معتبر نیست." });
+  try {
+    const result = await pool.query("UPDATE creator_live_room_polls p SET status = 'closed', closed_at = NOW() FROM creator_live_rooms r WHERE p.room_id = r.id AND p.id = $1 AND p.room_id = $2 AND r.creator_user_id = $3 AND p.status = 'open' RETURNING p.id", [pollId, roomId, req.user.sub]);
+    if (!result.rowCount) return res.status(404).json({ success: false, message: "نظرسنجی بازی برای بستن پیدا نشد." });
+    res.json({ success: true, message: "نظرسنجی بسته شد." });
+  } catch (error) {
+    console.error("Creator poll close failed:", error.message);
+    res.status(503).json({ success: false, message: "بستن نظرسنجی ممکن نشد." });
+  }
+});
+app.get("/api/rooms/:roomId/polls", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  try {
+    const access = await pool.query("SELECT r.id FROM creator_live_rooms r JOIN creator_live_guest_participants gp ON gp.room_id = r.id WHERE r.id = $1 AND r.status = 'live' AND gp.guest_id = $2 AND gp.left_at IS NULL AND gp.last_seen_at > NOW() - INTERVAL '60 seconds' LIMIT 1", [roomId, req.user.sub]);
+    if (!access.rowCount) return res.status(403).json({ success: false, message: "برای دیدن نظرسنجی باید داخل اتاق باشی." });
+    const result = await pool.query(
+      "SELECT p.id, p.question, p.options, p.status, p.results_visible_to_guests AS \"resultsVisibleToGuests\", p.created_at AS \"createdAt\", EXISTS (SELECT 1 FROM creator_live_poll_votes mine WHERE mine.poll_id = p.id AND mine.user_id = $2) AS \"hasVoted\", (SELECT v.option_index FROM creator_live_poll_votes v WHERE v.poll_id = p.id AND v.user_id = $2 LIMIT 1) AS \"myVote\", CASE WHEN p.results_visible_to_guests = TRUE OR p.status = 'closed' THEN COALESCE((SELECT jsonb_agg(jsonb_build_object('optionIndex', idx.option_index, 'votes', idx.vote_count) ORDER BY idx.option_index) FROM (SELECT v.option_index, COUNT(*)::int AS vote_count FROM creator_live_poll_votes v WHERE v.poll_id = p.id GROUP BY v.option_index) idx), '[]'::jsonb) ELSE '[]'::jsonb END AS results FROM creator_live_room_polls p WHERE p.room_id = $1 ORDER BY p.created_at DESC LIMIT 20",
+      [roomId, req.user.accountId]
+    );
+    res.json({ success: true, polls: result.rows });
+  } catch (error) {
+    console.error("Guest polls list failed:", error.message);
+    res.status(503).json({ success: false, message: "نظرسنجی‌های اتاق دریافت نشد." });
+  }
+});
+app.post("/api/rooms/:roomId/polls/:pollId/vote", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  const pollId = String(req.params.pollId || "");
+  const optionIndex = Number(req.body && req.body.optionIndex);
+  if (!validRoomId(roomId) || !/^\d+$/.test(pollId) || !Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex > 9) return res.status(400).json({ success: false, message: "شناسه نظرسنجی یا گزینه معتبر نیست." });
+  try {
+    const access = await pool.query("SELECT p.id FROM creator_live_room_polls p JOIN creator_live_rooms r ON r.id = p.room_id JOIN creator_live_guest_participants gp ON gp.room_id = r.id WHERE p.id = $1 AND p.room_id = $2 AND p.status = 'open' AND r.status = 'live' AND gp.guest_id = $3 AND gp.left_at IS NULL AND gp.last_seen_at > NOW() - INTERVAL '60 seconds' AND jsonb_array_length(p.options) > $4 LIMIT 1", [pollId, roomId, req.user.sub, optionIndex]);
+    if (!access.rowCount) return res.status(404).json({ success: false, message: "نظرسنجی فعال یا گزینه انتخابی پیدا نشد." });
+    const saved = await pool.query("INSERT INTO creator_live_poll_votes (poll_id, user_id, option_index) VALUES ($1, $2, $3) ON CONFLICT (poll_id, user_id) DO NOTHING RETURNING id", [pollId, req.user.accountId, optionIndex]);
+    if (!saved.rowCount) return res.status(409).json({ success: false, message: "قبلاً در این نظرسنجی رأی داده‌ای." });
+    res.json({ success: true, message: "رأی تو ثبت شد." });
+  } catch (error) {
+    console.error("Guest poll vote failed:", error.message);
+    res.status(503).json({ success: false, message: "ثبت رأی ممکن نشد." });
+  }
+});
+
 app.get("/api/creator/rooms/:roomId/participants", authenticate, requireBlogger, creatorRoomReadLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
   if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
