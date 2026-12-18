@@ -383,7 +383,7 @@ app.get("/api/admin/users/reports", authenticate, requireAdminPermission("users.
 app.post("/api/admin/users/reports/:reportId/review", authenticate, requireAdminPermission("users.manage"), async (req, res) => {
   const reportId = String(req.params.reportId || "");
   const status = String(req.body && req.body.status || "");
-  if (!/^\\d+$/.test(reportId) || !["reviewed", "action_taken", "dismissed"].includes(status)) return res.status(400).json({ success: false, message: "نتیجه بررسی گزارش معتبر نیست." });
+  if (!/^\d+$/.test(reportId) || !["reviewed", "action_taken", "dismissed"].includes(status)) return res.status(400).json({ success: false, message: "نتیجه بررسی گزارش معتبر نیست." });
   try {
     const result = await pool.query(
       `UPDATE virtual_yalda.user_reports
@@ -532,8 +532,8 @@ app.post("/api/auth/advertiser/activate", authenticate, bloggerAuthLimit, async 
       await client.query("INSERT INTO user_roles (user_id, role, status) VALUES ($1, 'advertiser', 'active')", [accountId]);
     }
     await client.query(
-      "INSERT INTO advertiser_profiles (user_id, brand_name, contact_method, contact_value) VALUES ($1, $2, 'other', $3) ON CONFLICT (user_id) DO UPDATE SET brand_name = EXCLUDED.brand_name, contact_method = EXCLUDED.contact_method, contact_value = EXCLUDED.contact_value, updated_at = NOW()",
-      [accountId, brandName, String(req.body && req.body.contactValue || "").normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F<>]/g, "").trim().slice(0, 500) || "از طریق فرم سایت"]
+      "INSERT INTO advertising_profiles (user_id, brand_name, contact_method, contact_value) VALUES ($1, $2, 'other', $3) ON CONFLICT (user_id) DO UPDATE SET brand_name = EXCLUDED.brand_name, contact_method = EXCLUDED.contact_method, contact_value = EXCLUDED.contact_value, updated_at = NOW()",
+      [accountId, brandName, String(req.body && req.body.contactValue || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F<>]/g, "").trim().slice(0, 500) || "از طریق فرم سایت"]
     );
     await client.query("COMMIT");
     res.json({ success: true, message: "حساب تبلیغ‌کننده به همین حساب کاربری اضافه شد.", brandName });
@@ -628,9 +628,9 @@ app.post("/api/profiles/:username/report", authenticate, profileWriteLimit, asyn
   const reporterId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
   const username = String(req.params.username || "").trim();
   const category = String(req.body && req.body.category || "").trim();
-  const details = String(req.body && req.body.details || "").normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F<>]/g, "").trim().slice(0, 1000);
+  const details = String(req.body && req.body.details || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F<>]/g, "").trim().slice(0, 1000);
   const allowedCategories = new Set(["harassment", "spam", "impersonation", "inappropriate", "other"]);
-  if (!/^\\d+$/.test(reporterId)) return res.status(403).json({ success: false, message: "برای گزارش کاربر باید وارد حساب شوی." });
+  if (!/^\d+$/.test(reporterId)) return res.status(403).json({ success: false, message: "برای گزارش کاربر باید وارد حساب شوی." });
   if (!/^[A-Za-z0-9_@]{5,32}$/.test(username) || !allowedCategories.has(category) || details.length < 5) return res.status(400).json({ success: false, message: "دسته‌بندی و توضیح گزارش را کامل کن." });
   try {
     const target = await pool.query("SELECT id FROM users WHERE LOWER(username) = LOWER($1) AND account_status = 'active' LIMIT 1", [username.startsWith("@") ? username : "@" + username]);
