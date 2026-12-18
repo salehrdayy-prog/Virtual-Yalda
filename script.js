@@ -189,7 +189,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const values = Object.fromEntries(new FormData(form).entries());
     $("advertiserMessage").textContent = ""; submit.disabled = true;
     try {
-      await api("/api/auth/advertiser/activate", { brandName: values.brandName });
+      await api("/api/auth/advertiser/activate", { brandName: values.brandName, contactValue: values.contact });
       const result = await api("/api/advertising/requests", values);
       $("advertiserMessage").textContent = result.message;
       form.reset();
