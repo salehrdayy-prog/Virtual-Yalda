@@ -1425,6 +1425,52 @@ app.get("/api/rooms/:roomId/status", authenticate, requireGuest, guestRoomLimit,
     res.status(503).json({ success: false, message: "وضعیت اتاق دریافت نشد." });
   }
 });
+
+app.get("/api/creator/rooms/:roomId/participants", authenticate, requireBlogger, creatorRoomReadLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  try {
+    const access = await pool.query("SELECT id FROM creator_live_rooms WHERE id = $1 AND creator_user_id = $2 AND status = 'live' LIMIT 1", [roomId, req.user.sub]);
+    if (!access.rowCount) return res.status(404).json({ success: false, message: "اتاق زنده متعلق به این حساب پیدا نشد." });
+    const result = await pool.query("SELECT DISTINCT ON (p.account_id) p.account_id AS \"accountId\", u.username, u.display_name AS \"displayName\", rp.microphone_allowed AS \"microphoneAllowed\", rp.camera_allowed AS \"cameraAllowed\", rp.stage_status AS \"stageStatus\" FROM creator_live_guest_participants p JOIN users u ON u.id = p.account_id LEFT JOIN creator_live_room_participants rp ON rp.room_id = p.room_id AND rp.user_id = p.account_id WHERE p.room_id = $1 AND p.account_id IS NOT NULL AND p.left_at IS NULL AND p.last_seen_at > NOW() - INTERVAL '60 seconds' ORDER BY p.account_id, p.last_seen_at DESC", [roomId]);
+    res.json({ success: true, participants: result.rows });
+  } catch (error) {
+    console.error("Creator participant list failed:", error.message);
+    res.status(503).json({ success: false, message: "فهرست مهمان‌ها دریافت نشد." });
+  }
+});
+app.post("/api/creator/rooms/:roomId/participants/:accountId/camera-permission", authenticate, requireBlogger, creatorRoomWriteLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  const targetId = String(req.params.accountId || "");
+  const allowed = req.body && req.body.allowed;
+  if (!validRoomId(roomId) || !/^\d+$/.test(targetId)) return res.status(400).json({ success: false, message: "شناسه اتاق یا مهمان معتبر نیست." });
+  if (typeof allowed !== "boolean") return res.status(400).json({ success: false, message: "وضعیت اجازه دوربین معتبر نیست." });
+  try {
+    const room = await pool.query("SELECT room_type FROM creator_live_rooms WHERE id = $1 AND creator_user_id = $2 AND status = 'live' LIMIT 1", [roomId, req.user.sub]);
+    if (!room.rowCount) return res.status(404).json({ success: false, message: "اتاق زنده متعلق به این حساب پیدا نشد." });
+    if (room.rows[0].room_type === "audio" && allowed) return res.status(400).json({ success: false, message: "در اتاق صوتی دوربین قابل فعال‌سازی نیست." });
+    const participant = await pool.query("UPDATE creator_live_room_participants SET camera_allowed = $3, camera_enabled = FALSE, last_seen_at = NOW() WHERE room_id = $1 AND user_id = $2 AND participant_role = 'guest' RETURNING microphone_allowed AS \"microphoneAllowed\", camera_allowed AS \"cameraAllowed\"", [roomId, targetId, allowed]);
+    if (!participant.rowCount) return res.status(404).json({ success: false, message: "عضویت مهمان در این اتاق پیدا نشد." });
+    const sessions = await pool.query("SELECT guest_id FROM creator_live_guest_participants WHERE room_id = $1 AND account_id = $2 AND left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds'", [roomId, targetId]);
+    if (sessions.rowCount && process.env.LIVEKIT_URL && process.env.LIVEKIT_API_KEY && process.env.LIVEKIT_API_SECRET) {
+      const { RoomServiceClient, TrackSource } = await import("livekit-server-sdk");
+      const service = new RoomServiceClient(liveKitHttpUrl(), process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET);
+      const sources = [
+        ...(participant.rows[0].microphoneAllowed ? [TrackSource.MICROPHONE] : []),
+        ...(allowed ? [TrackSource.CAMERA] : [])
+      ];
+      for (const session of sessions.rows) {
+        await service.updateParticipant("vy_" + roomId.replace(/-/g, ""), "guest_" + session.guest_id, { permission: { canPublish: sources.length > 0, canSubscribe: true, canPublishData: true, canPublishSources: sources } });
+      }
+    }
+    await pool.query("INSERT INTO creator_live_room_events (room_id, actor_user_id, event_type, event_data) VALUES ($1, $2, $3, $4::jsonb)", [roomId, req.user.sub, allowed ? "guest_camera_allowed" : "guest_camera_blocked", JSON.stringify({ guestUserId: targetId })]);
+    res.json({ success: true, ...participant.rows[0], message: allowed ? "اجازه فعال‌کردن دوربین برای مهمان صادر شد؛ دوربین خودکار روشن نمی‌شود." : "اجازه دوربین مهمان لغو شد." });
+  } catch (error) {
+    console.error("Guest camera permission update failed:", error.message);
+    res.status(503).json({ success: false, message: "تغییر اجازه دوربین مهمان ممکن نشد." });
+  }
+});
+
 app.post("/api/rooms/:roomId/heartbeat", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   try {
     const result = await pool.query(
