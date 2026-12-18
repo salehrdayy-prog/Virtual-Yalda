@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#100b12">
+<title>بازی‌های دونفره و گروهی | شب یلدای مجازی</title>
+<link rel="stylesheet" href="style.css?v=20261218-guestpanel1">
+<script defer src="config.js?v=20261217-roomchat1"></script>
+<script defer src="multiplayer.js?v=20261218-guest1"></script>
+<script defer src="presence.js?v=20261218-presence2"></script>
+<script defer src="i18n.js?v=20261218-guestpanel8"></script>
+<style>
+.multi-page{width:min(980px,calc(100% - 24px));margin:24px auto 55px}.multi-heading,.multi-create,.multi-card,.multi-detail,.multi-question{padding:17px;border:1px solid #c69a6855;border-radius:16px;background:linear-gradient(145deg,#281923,#171018)}
+.multi-heading h1{font-size:24px;margin:6px 0}.multi-heading p,.multi-card p{color:#cbbac5;font-size:12px;line-height:2}
+.multi-create{margin-top:14px}.multi-create h2{font-size:16px;margin:0 0 12px}.multi-form{display:grid;grid-template-columns:1.5fr 1.5fr 1fr 1fr auto;gap:9px;align-items:end}
+.multi-form label{display:grid;gap:6px;color:#d9bd91;font-size:11px}.multi-form input,.multi-form select{width:100%;border:1px solid #765367;border-radius:10px;background:#120d14;color:white;padding:10px;font:inherit}
+.multi-button{min-height:40px;padding:8px 14px;border:1.5px solid #c69a68;border-radius:10px;background:#34202e;color:#f5eaf0;font:inherit;font-size:12px;cursor:pointer}.multi-button.primary{background:#a52e4b;border-color:#e5bd75}.multi-button:disabled{opacity:.55}
+.multi-list{display:grid;gap:10px;margin-top:14px}.multi-card-head,.multi-detail-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.multi-card h3{margin:0;font-size:15px}.multi-meta{font-size:11px;color:#d9bd91}
+.multi-detail{margin-top:16px}.multi-detail h2{font-size:19px;margin:0}.multi-players{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0}.multi-player{padding:10px;border:1px solid #765367;border-radius:10px;background:#211521;font-size:12px}.multi-question{margin-top:12px;background:#1a121b}.multi-question h3{font-size:15px;line-height:2}.multi-options{display:grid;gap:8px}.multi-option{display:flex;gap:9px;align-items:center;padding:10px;border:1px solid #765367;border-radius:10px;background:#211521;font-size:12px}.multi-option input{accent-color:#e5bd75}
+.multi-status{min-height:24px;color:#e5bd75;font-size:12px;margin:10px 0}
+@media(max-width:750px){.multi-form{grid-template-columns:1fr 1fr}.multi-form label:first-child{grid-column:1/-1}.multi-form button{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header class="site-header dashboard-header"><a class="brand" href="dashboard.html"><span class="brand-mark">❋</span><span>شب یلدای مجازی</span></a><a class="chat-back" href="dashboard.html">بازگشت به پنل مهمان</a></header>
+<main class="multi-page">
+<section class="multi-heading"><span class="section-kicker">رقابت دوستانه</span><h1>🎯 بازی‌های دونفره و گروهی</h1><p>اتاق بساز، دوستانت را دعوت کن و در مسابقه اطلاعاتی امتیاز جمع کن. پاسخ درست فقط پس از ثبت پاسخ همه بازیکنان آشکار می‌شود.</p></section>
+<section class="multi-create"><h2>ساخت اتاق بازی</h2><form id="multiCreateForm" class="multi-form">
+<label>نوع بازی<select id="multiGameKey"><option value="trivia_duel">دوئل اطلاعات · ۲ نفره</option><option value="group_quiz">مسابقه گروهی · ۳ تا ۳۰ نفر</option></select></label>
+<label>عنوان اتاق<input id="multiRoomTitle" maxlength="120" minlength="3" required placeholder="مثلاً رقابت یلدایی"></label>
+<label>سطح دشواری<select id="multiDifficulty"><option value="easy">آسان</option><option value="medium" selected>متوسط</option><option value="hard">سخت</option></select></label>
+<label>ظرفیت<select id="multiCapacity"><option value="2">۲ نفر</option><option value="3">۳ نفر</option><option value="4" selected>۴ نفر</option><option value="8">۸ نفر</option><option value="12">۱۲ نفر</option><option value="20">۲۰ نفر</option><option value="30">۳۰ نفر</option></select></label>
+<button class="multi-button primary" id="multiCreateButton" type="submit">ساخت اتاق</button>
+</form></section>
+<p id="multiStatus" class="multi-status" role="status" aria-live="polite">در حال دریافت اتاق‌ها...</p>
+<section id="multiRoomList" class="multi-list"></section>
+<section id="multiDetail" class="multi-detail" hidden>
+<div class="multi-detail-head"><h2 id="multiDetailTitle"></h2><button class="multi-button" id="multiBackButton" type="button">بازگشت به فهرست</button></div>
+<p id="multiDetailMeta" class="multi-meta"></p>
+<div id="multiPlayers" class="multi-players"></div>
+<button id="multiJoinButton" class="multi-button primary" type="button" hidden>پیوستن به اتاق</button>
+<button id="multiStartButton" class="multi-button primary" type="button" hidden>شروع بازی</button>
+<section id="multiQuestion" class="multi-question" hidden></section>
+<p id="multiDetailStatus" class="multi-status" role="status" aria-live="polite"></p>
+</section>
+</main>
+</body>
+</html>
