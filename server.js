@@ -1208,7 +1208,7 @@ app.get("/api/rooms/live", authenticate, requireGuest, guestRoomLimit, async (re
               r.host_disconnected_at AS "hostDisconnectedAt",
               r.host_return_deadline AS "hostReturnDeadline",
               (r.status = 'live' AND r.host_return_deadline IS NOT NULL AND r.host_return_deadline > NOW()) AS "hostAway",
-              (r.status = 'live' AND r.guest_entry_open = TRUE AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW())) AS "canJoin",
+              (r.status = 'live' AND r.guest_entry_open = TRUE AND r.host_return_deadline IS NULL) AS "canJoin",
               u.display_name AS "creatorName",
               EXISTS (SELECT 1 FROM creator_live_room_assistants a WHERE a.room_id = r.id AND a.assistant_user_id = $1) AS "isAssistant",
               EXISTS (SELECT 1 FROM creator_live_room_assistants a WHERE a.room_id = r.id AND a.assistant_user_id = $1 AND r.status = 'live' AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW()) AND (r.host_return_deadline IS NULL OR a.can_manage_during_host_absence = TRUE)) AS "canAssistantJoin",
@@ -1268,7 +1268,21 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
     );
     joinStage = "check_room_capacity";
     const count = await client.query(
-      "SELECT COUNT(DISTINCT COALESCE(account_id::text, guest_id::text))::int AS count FROM creator_live_guest_participants WHERE room_id = $1 AND ((left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds') OR seat_reserved_until > NOW())",
+      `SELECT (
+         COUNT(DISTINCT COALESCE(g.account_id::text, g.guest_id::text))
+         + 1
+         + (
+           SELECT COUNT(*)::int
+           FROM creator_live_room_participants assistant
+           WHERE assistant.room_id = $1
+             AND assistant.participant_role = 'assistant'
+             AND assistant.left_at IS NULL
+             AND assistant.last_seen_at > NOW() - INTERVAL '60 seconds'
+         )
+       )::int AS count
+       FROM creator_live_guest_participants g
+       WHERE g.room_id = $1
+         AND ((g.left_at IS NULL AND g.last_seen_at > NOW() - INTERVAL '60 seconds') OR g.seat_reserved_until > NOW())`,
       [roomId]
     );
     if (!existing.rowCount && count.rows[0].count >= room.capacity) {
