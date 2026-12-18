@@ -52,7 +52,7 @@ hard:[["۲، ۶، ۱۲، ۲۰، ۳۰، ؟",["۴۲","۴۰","۴۴","۴۸"],0],["۱
 const words={easy:[["تارنا","انار"],["داوه","هوا"],["بش","شب"],["باکت","کتاب"]],medium:[["فحاظ","حافظ"],["ماتسز","زمستان"],["دروخ","خورد"],["دیرما","امید"]],hard:[["بلاقنا","انقلاب"],["یگدزنا","زندگی"],["رواش","شعرو؟"],["تسار","ستاره"]]};
 const seqWord={easy:[["رانا","انار"],["بش","شب"],["باکت","کتاب"],["وتت","توت"]],medium:[["فحاظ","حافظ"],["ماتسزن","زمستان"],["دروخ","خورد"],["ربص","صبر"]],hard:[["بلاقنا","انقلاب"],["یگدزن","زندگی"],["تارهس","ستاره"]]};
 let mode="quiz",difficulty="easy",index=0,score=0,locked=false,round=[],timer=null,timeLeft=0,first=null,matched=0,moves=0,memory=[],roundStartedAt=Date.now(),memorySaved=false;
-const labels={quiz:"مسابقه اطلاعات",riddle:"چیستان",truth:"درست یا نادرست",sequence:"الگویابی"};
+const labels={quiz:"مسابقه اطلاعات",riddle:"چیستان",memory:"بازی حافظه",word:"کلمه‌سازی",truth:"درست یا نادرست",sequence:"الگویابی"};
 function records(){try{return JSON.parse(localStorage.getItem(STORE)||"{}")}catch{return {}}}
 function saveRecord(key,value){const all=records();all[key]=Math.max(Number(all[key]||0),value);localStorage.setItem(STORE,JSON.stringify(all))}
 function key(){return mode+"_"+difficulty}
