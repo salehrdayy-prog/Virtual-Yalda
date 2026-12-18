@@ -1260,12 +1260,12 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
     }
     joinStage = "check_existing_guest";
     const existing = await client.query(
-      "SELECT id FROM creator_live_guest_participants WHERE room_id = $1 AND guest_id = $2 AND ((left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds') OR seat_reserved_until > NOW())",
-      [roomId, req.user.sub]
+      "SELECT id FROM creator_live_guest_participants WHERE room_id = $1 AND (guest_id = $2 OR account_id = $3) AND ((left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds') OR seat_reserved_until > NOW()) LIMIT 1",
+      [roomId, req.user.sub, req.user.accountId]
     );
     joinStage = "check_room_capacity";
     const count = await client.query(
-      "SELECT COUNT(*)::int AS count FROM creator_live_guest_participants WHERE room_id = $1 AND ((left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds') OR seat_reserved_until > NOW())",
+      "SELECT COUNT(DISTINCT COALESCE(account_id::text, guest_id::text))::int AS count FROM creator_live_guest_participants WHERE room_id = $1 AND ((left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds') OR seat_reserved_until > NOW())",
       [roomId]
     );
     if (!existing.rowCount && count.rows[0].count >= room.capacity) {
