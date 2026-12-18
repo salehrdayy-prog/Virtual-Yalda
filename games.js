@@ -58,7 +58,7 @@ function saveRecord(key,value){const all=records();all[key]=Math.max(Number(all[
 function key(){return mode+"_"+difficulty}
 function stopTimer(){if(timer){clearInterval(timer);timer=null}}
 function shuffle(a){return [...a].sort(()=>Math.random()-.5)}
-function showTabs(){document.querySelectorAll(".game-tab").forEach(b=>b.classList.toggle("active",b.dataset.game===mode));document.querySelectorAll(".difficulty-btn").forEach(b=>b.classList.toggle("active",b.dataset.difficulty===difficulty))}
+function showTabs(){document.querySelectorAll(".game-tab").forEach(b=>b.classList.toggle("active",b.dataset.game===mode));document.querySelectorAll(".difficulty-btn").forEach(b=>b.classList.toggle("active",b.dataset.difficulty===difficulty));const difficultyRow=document.querySelector(".difficulty-row");if(difficultyRow)difficultyRow.hidden=mode==="fortune"}
 function setMode(m){mode=m;showTabs();start();loadLeaderboard()}
 function start(){stopTimer();roundStartedAt=Date.now();memorySaved=false;if(mode==="fortune")return drawFortune();if(mode==="memory")return startMemory();index=0;score=0;locked=false;
  if(mode==="word"){round=shuffle(seqWord[difficulty]).slice(0,difficulty==="hard"?3:4);drawWord();return}
