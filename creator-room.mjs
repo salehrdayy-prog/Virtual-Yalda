@@ -294,6 +294,9 @@ function renderAudioParticipants() {
     root.append(card);
   }
 }
+function showCallReaction(emoji,who="شرکت‌کننده"){const root=$("callReactionOverlay");if(!root)return;const item=document.createElement("span");item.className="call-reaction-pop";item.textContent=emoji;item.title=who;root.append(item);setTimeout(()=>item.remove(),2500)}
+async function sendCallReaction(emoji){if(!room)return;try{const payload=new TextEncoder().encode(JSON.stringify({type:"reaction",emoji}));await room.localParticipant.publishData(payload,{reliable:false,topic:"call-reaction"});showCallReaction(emoji,"تو")}catch(error){status("ارسال واکنش ممکن نشد: "+(error.message||"خطا"))}}
+function receiveCallReaction(payload,participant,kind,topic){if(topic!=="call-reaction")return;try{const data=JSON.parse(new TextDecoder().decode(payload));if(data.type==="reaction"&&["❤️","👏","😂","👍"].includes(data.emoji))showCallReaction(data.emoji,participant?.name||"شرکت‌کننده")}catch{}}
 function updateCallStatus() {
   if (!room) return;
   const people=[room.localParticipant,...room.remoteParticipants.values()];
@@ -332,6 +335,7 @@ function updateButtons() {
   $("pipButton").hidden = roomType !== "video"; $("pipButton").disabled = !connected || !document.pictureInPictureEnabled;
   $("participantsButton").hidden = !connected; $("participantsButton").disabled = !connected;
   $("speakerButton").hidden = !connected; $("speakerButton").disabled = !connected;
+  $("callReactionButtons").hidden = !connected;
   $("leaveButton").disabled = !connected || busy;
   $("micButton").textContent = micTrack ? "خاموش‌کردن میکروفون" : "فعال‌کردن میکروفون";
   $("cameraButton").textContent = cameraTrack ? "خاموش‌کردن دوربین" : "فعال‌کردن دوربین";
@@ -478,6 +482,7 @@ async function connect() {
     room.on(RoomEvent.TrackMuted, updateRoomPresentation);
     room.on(RoomEvent.TrackUnmuted, updateRoomPresentation);
     room.on(RoomEvent.ConnectionQualityChanged, updateCallStatus);
+    room.on(RoomEvent.DataReceived, receiveCallReaction);
     room.on(RoomEvent.Disconnected, () => {
       void notifyHostDisconnect();
       clearInterval(hostHeartbeatTimer);
@@ -676,6 +681,7 @@ $("pipButton").addEventListener("click", togglePictureInPicture);
 $("participantsButton").addEventListener("click", toggleParticipants);
 $("closeParticipantsButton").addEventListener("click", toggleParticipants);
 $("speakerButton").addEventListener("click", toggleRemoteAudio);
+document.querySelectorAll("[data-reaction]").forEach(button=>button.addEventListener("click",()=>sendCallReaction(button.dataset.reaction)));
 $("shareScreenButton").addEventListener("click", toggleScreenShare);
 $("leaveButton").addEventListener("click", leave);
 
