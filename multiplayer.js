@@ -20,10 +20,10 @@ function renderRooms(){
   const card=document.createElement("article");card.className="multi-card";
   const head=document.createElement("div");head.className="multi-card-head";
   const title=document.createElement("h3");title.textContent=room.title;
-  const state=document.createElement("span");state.className="multi-meta";state.textContent=room.status==="waiting"?"در انتظار بازیکن":"در حال بازی";
+  const state=document.createElement("span");state.className="multi-meta";state.textContent=room.status==="waiting"?"در انتظار بازیکن":room.status==="completed"?"پایان‌یافته":"در حال بازی";
   head.append(title,state);
   const meta=document.createElement("p");meta.className="multi-meta";meta.textContent=room.gameTitle+" · سازنده: "+room.ownerDisplayName+" · بازیکنان: "+room.playerCount+" از "+room.maxPlayers;
-  const button=document.createElement("button");button.type="button";button.className="multi-button";button.textContent=room.isJoined?"ورود به اتاق":"مشاهده اتاق";
+  const button=document.createElement("button");button.type="button";button.className="multi-button";button.textContent=room.status==="completed"?"دیدن نتیجه":room.isJoined?"ورود به اتاق":"مشاهده اتاق";
   button.addEventListener("click",()=>openRoom(room.id));
   card.append(head,meta,button);list.append(card);
  });
