@@ -1195,7 +1195,10 @@ app.get("/api/rooms/live", authenticate, requireGuest, guestRoomLimit, async (re
               EXISTS (SELECT 1 FROM creator_live_room_feedback f WHERE f.room_id = r.id AND f.guest_user_id = $1) AS "hasRated"
        FROM creator_live_rooms r
        JOIN users u ON u.id = r.creator_user_id
-       WHERE (r.status = 'live' AND r.guest_entry_open = TRUE)
+       WHERE (r.status = 'live' AND (
+                r.guest_entry_open = TRUE
+                OR (r.host_return_deadline IS NOT NULL AND r.host_return_deadline > NOW())
+              ))
           OR r.status IN ('ended', 'cancelled')
        ORDER BY CASE WHEN r.status = 'live' THEN 0 ELSE 1 END,
                 r.started_at DESC NULLS LAST, r.ended_at DESC NULLS LAST
