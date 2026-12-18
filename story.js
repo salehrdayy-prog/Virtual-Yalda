@@ -67,6 +67,19 @@ async function openRoom(id){
   $("storyDetail").hidden=false;$("storyList").hidden=true;$("storyCreateForm").parentElement.hidden=true;
  }catch(error){status(error.message||"بازکردن داستان ممکن نشد.")}
 }
+async function refreshCurrentStory(){
+ if(current===null||document.hidden)return;
+ try{
+  const data=await request("/api/story-rooms/"+encodeURIComponent(current));
+  detail=data.room;
+  $("storyDetailMeta").textContent="سازنده: "+detail.ownerDisplayName+" · شرکت‌کنندگان: "+detail.playerCount+" از "+detail.maxPlayers+" · نوبت‌های باقی‌مانده تو: "+Math.max(0,Number(detail.turnLimit)-Number(detail.myContributionCount||0));
+  renderContributions(data.contributions||[]);
+  const canContribute=Boolean(detail.canContribute)&&detail.status==="open"&&Number(detail.myContributionCount)<Number(detail.turnLimit);
+  $("storyComposeForm").hidden=!canContribute;
+  $("storyCloseButton").hidden=String(detail.ownerUserId)!==String(user()?.id)||detail.status==="completed";
+  if(detail.status==="completed")$("storyDetailStatus").textContent="این داستان پایان یافته است.";
+ }catch{}
+}
 async function joinRoom(){
  $("storyJoinButton").disabled=true;
  try{const data=await request("/api/story-rooms/"+current+"/join","POST",{});$("storyDetailStatus").textContent=data.message;await openRoom(current);await loadRooms()}
@@ -96,5 +109,7 @@ document.addEventListener("DOMContentLoaded",()=>{
  $("storyCloseButton").addEventListener("click",closeRoom);
  $("storyBackButton").addEventListener("click",()=>{$("storyDetail").hidden=true;$("storyList").hidden=false;$("storyCreateForm").parentElement.hidden=false;current=null});
  loadRooms();
+ window.setInterval(()=>{loadRooms();refreshCurrentStory()},12000);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadRooms();refreshCurrentStory()}});
 });
 })();
