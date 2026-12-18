@@ -2066,15 +2066,14 @@ app.post("/api/recreation/rooms/:roomId/leave", authenticate, requireGuest, gues
       return res.status(404).json({ success: false, message: "عضویت فعالی در این اتاق پیدا نشد." });
     }
     const isOwner = String(room.rows[0].ownerUserId) === String(req.user.accountId);
+    const wasWaiting = room.rows[0].status === "waiting";
     await client.query(
       "UPDATE recreation_room_participants SET status = 'left', left_at = NOW() WHERE id = $1",
       [participant.rows[0].id]
     );
-    const remaining = await client.query(
-      "SELECT COUNT(*)::int AS count FROM recreation_room_participants WHERE room_id = $1 AND status IN ('joined','ready','playing')",
-      [roomId]
-    );
-    const shouldCancel = isOwner || remaining.rows[0].count < Number(room.rows[0].minPlayers);
+    // A regular player's departure must never cancel a shared game.
+    // Only the room owner can cancel a room, and only before gameplay starts.
+    const shouldCancel = isOwner && wasWaiting;
     if (shouldCancel) {
       await client.query("UPDATE recreation_game_rooms SET status = 'cancelled', ended_at = NOW(), updated_at = NOW() WHERE id = $1", [roomId]);
       await client.query("UPDATE recreation_room_participants SET status = 'left', left_at = COALESCE(left_at, NOW()) WHERE room_id = $1 AND status IN ('joined','ready','playing')");
@@ -2084,8 +2083,8 @@ app.post("/api/recreation/rooms/:roomId/leave", authenticate, requireGuest, gues
     res.json({
       success: true,
       message: shouldCancel
-        ? (isOwner ? "با خروج سازنده، اتاق بازی بسته شد." : "تعداد بازیکنان کافی نماند و مسابقه پایان یافت.")
-        : "از اتاق بازی خارج شدی؛ بازی برای بقیه ادامه دارد."
+        ? "اتاق بازیِ در انتظار توسط سازنده بسته شد."
+        : "از اتاق بازی خارج شدی؛ مسابقه برای سایر بازیکنان ادامه دارد."
     });
   } catch (error) {
     if (client) await client.query("ROLLBACK").catch(() => {});
