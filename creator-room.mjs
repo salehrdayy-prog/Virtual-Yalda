@@ -314,6 +314,7 @@ function updateRoomPresentation() {
   $("liveStage").hidden = audio;
   $("audioRoomPanel").hidden = !audio;
   if (audio) renderAudioParticipants();
+  updateCallStatus();
 }
 
 function updateButtons() {
@@ -471,8 +472,8 @@ async function connect() {
     });
     room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => attachTrack(track, participant));
     room.on(RoomEvent.TrackUnsubscribed, (track) => removeTrack(track));
-    room.on(RoomEvent.ParticipantConnected, updateRoomPresentation);
-    room.on(RoomEvent.ParticipantDisconnected, updateRoomPresentation);
+    room.on(RoomEvent.ParticipantConnected, () => { updateRoomPresentation(); updateCallStatus(); });
+    room.on(RoomEvent.ParticipantDisconnected, () => { updateRoomPresentation(); updateCallStatus(); });
     room.on(RoomEvent.ActiveSpeakersChanged, updateRoomPresentation);
     room.on(RoomEvent.TrackMuted, updateRoomPresentation);
     room.on(RoomEvent.TrackUnmuted, updateRoomPresentation);
