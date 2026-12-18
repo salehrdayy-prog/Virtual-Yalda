@@ -251,7 +251,10 @@ function getPresenceId() {
 
 async function sendPresenceHeartbeat() {
   try {
-    const response = await fetch(`${API_BASE}/api/presence/heartbeat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visitorId: getPresenceId() }) });
+    const headers = { "Content-Type": "application/json" };
+    const activeToken = localStorage.getItem(TOKEN_KEY);
+    if (activeToken) headers.Authorization = "Bearer " + activeToken;
+    const response = await fetch(`${API_BASE}/api/presence/heartbeat`, { method: "POST", headers, body: JSON.stringify({ visitorId: getPresenceId() }) });
     if (!response.ok) return;
     const data = await response.json();
     if (Number.isFinite(data.count)) $("presenceCount").textContent = new Intl.NumberFormat(currentLanguage === "fa" ? "fa-IR" : "en-US").format(data.count);
