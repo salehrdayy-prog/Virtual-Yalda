@@ -1587,7 +1587,8 @@ app.post("/api/rooms/:roomId/feedback", authenticate, requireGuest, guestRoomLim
   try {
     const room = await pool.query("SELECT r.id, r.creator_user_id AS creator_user_id FROM creator_live_rooms r JOIN creator_live_guest_participants p ON p.room_id = r.id WHERE r.id = $1 AND r.status IN ('ended', 'cancelled') AND p.account_id = $2 LIMIT 1", [roomId, req.user.accountId]);
     if (!room.rowCount) return res.status(404).json({ success: false, message: "این اتاق بسته‌شده در سابقه حضور تو پیدا نشد." });
-    await pool.query("INSERT INTO creator_live_room_feedback (room_id, guest_user_id, creator_user_id, rating) VALUES ($1, $2, $3, $4) ON CONFLICT (room_id, guest_user_id) DO UPDATE SET rating = EXCLUDED.rating, created_at = NOW()", [roomId, req.user.accountId, room.rows[0].creator_user_id, rating]);
+    const saved = await pool.query("INSERT INTO creator_live_room_feedback (room_id, guest_user_id, creator_user_id, rating) VALUES ($1, $2, $3, $4) ON CONFLICT (room_id, guest_user_id) DO NOTHING RETURNING id", [roomId, req.user.accountId, room.rows[0].creator_user_id, rating]);
+    if (!saved.rowCount) return res.status(409).json({ success: false, message: "قبلاً برای این اتاق امتیاز ثبت کرده‌ای." });
     await pool.query("INSERT INTO app_notifications (user_id, category, title, body, action_url) VALUES ($1, 'room_feedback', 'امتیاز جدید برای اتاقت', $2, 'creator-dashboard.html')", [room.rows[0].creator_user_id, req.user.displayName + " به اتاقت امتیاز داد."]);
     res.json({ success: true, message: "امتیازت ثبت شد. ممنون از بازخوردت!" });
   } catch (error) {
