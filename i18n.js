@@ -746,6 +746,13 @@
   "دریافت اطلاعات پنل ممکن نشد. اتصال اینترنت را بررسی و صفحه را تازه‌سازی کن.": "Could not load dashboard information. Check your internet connection and refresh the page.",
   "نشست پایان یافته است.": "Your session has expired."
 });
+ Object.assign(dictionary,{
+  "اتاق در انتظار بازگشت میزبان": "Room waiting for host to return",
+  "اتاق پایان‌یافته یا بسته‌شده": "Ended or closed room",
+  "بررسی اتاق‌ها": "Check rooms",
+  "مشاهده فهرست اتاق‌ها": "View room list",
+  "برای دیدن پروفایل یا گزارش یک کاربر، روی نام نمایشی او در پیام‌ها بزن.": "To view or report a user, tap their display name in a message."
+});
  const reverse=Object.fromEntries(Object.entries(dictionary).map(([fa,en])=>[en,fa]));
  const $=(selector,root=document)=>root.querySelector(selector);
  const clean=value=>String(value||"").replace(/\s+/g," ").trim();
