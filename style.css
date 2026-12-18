@@ -192,3 +192,86 @@ body { overflow-x: hidden; }
 .auth-tab.active{border-color:#d94b62;background:#592337;color:#fff}
 .auth-field input[type=password]{letter-spacing:.04em}
 .auth-field[hidden]{display:none}
+
+
+/* Clear, consistent button affordance across every site page */
+:root{
+  --button-border:rgba(255,235,220,.72);
+  --button-border-strong:#f2c77f;
+  --button-focus:#fff0c8;
+}
+button,
+input[type="button"],
+input[type="submit"],
+input[type="reset"],
+[role="button"],
+a.button,
+.button,
+.btn,
+.language-button,
+.auth-tab{
+  border:1.5px solid var(--button-border) !important;
+  border-radius:12px;
+  position:relative;
+  box-shadow:0 2px 0 rgba(0,0,0,.24),0 0 0 1px rgba(255,255,255,.035);
+  transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease,filter .18s ease;
+}
+button:not(:disabled),
+input[type="button"]:not(:disabled),
+input[type="submit"]:not(:disabled),
+input[type="reset"]:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+a.button,
+.button,
+.btn,
+.language-button,
+.auth-tab{
+  cursor:pointer;
+}
+button:hover:not(:disabled),
+input[type="button"]:hover:not(:disabled),
+input[type="submit"]:hover:not(:disabled),
+input[type="reset"]:hover:not(:disabled),
+[role="button"]:hover:not([aria-disabled="true"]),
+a.button:hover,
+.button:hover,
+.btn:hover,
+.language-button:hover,
+.auth-tab:hover{
+  border-color:var(--button-border-strong) !important;
+  box-shadow:0 0 0 2px rgba(232,189,115,.18),0 5px 16px rgba(0,0,0,.24);
+  filter:brightness(1.09);
+}
+button:focus-visible,
+input[type="button"]:focus-visible,
+input[type="submit"]:focus-visible,
+input[type="reset"]:focus-visible,
+[role="button"]:focus-visible,
+a.button:focus-visible,
+.button:focus-visible,
+.btn:focus-visible,
+.language-button:focus-visible,
+.auth-tab:focus-visible{
+  outline:3px solid var(--button-focus) !important;
+  outline-offset:3px;
+  border-color:var(--button-focus) !important;
+}
+button:disabled,
+input[type="button"]:disabled,
+input[type="submit"]:disabled,
+input[type="reset"]:disabled,
+[aria-disabled="true"]{
+  border-color:rgba(255,255,255,.24) !important;
+  cursor:not-allowed;
+  filter:saturate(.55);
+}
+.button-primary,
+button.primary,
+button[type="submit"],
+input[type="submit"]{
+  border-color:#ffb1a8 !important;
+}
+.button-outline,
+.button-quiet{
+  border-color:#bd91aa !important;
+}
