@@ -364,3 +364,143 @@ input:disabled,
   border-color: #ff9a9e !important;
   box-shadow: 0 0 0 2px rgba(255,154,158,.16);
 }
+
+
+/* Mobile dashboard header and clear, non-zooming controls */
+.dashboard-header{
+  height:auto;
+  min-height:72px;
+  padding:12px 20px;
+  gap:14px;
+}
+.dashboard-header .brand{
+  flex:0 0 auto;
+  white-space:nowrap;
+}
+.dashboard-header .header-tools{
+  display:flex;
+  flex:1 1 auto;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:flex-start;
+  gap:8px;
+  min-width:0;
+}
+.dashboard-header .header-tools .chat-back,
+.dashboard-header .header-tools .logout-button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:38px;
+  padding:8px 13px;
+  border:1.5px solid #c69a68 !important;
+  border-radius:11px;
+  background:rgba(198,154,104,.09);
+  color:#f3d9b2;
+  font-size:12px;
+  font-weight:700;
+  line-height:1.5;
+  text-decoration:none;
+  white-space:nowrap;
+}
+.dashboard-header .header-tools .user-chip{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:38px;
+  padding:7px 12px;
+  border:1px solid rgba(220,190,160,.35);
+  border-radius:11px;
+  white-space:nowrap;
+}
+.dashboard-header .header-tools .logout-button{
+  background:rgba(190,54,78,.17);
+  border-color:#d77b86 !important;
+}
+.dashboard-card-link{
+  transition:border-color .18s ease,background-color .18s ease !important;
+}
+.dashboard-card-link:hover,
+.dashboard-card-link:focus-visible{
+  transform:none !important;
+  border-color:#d9ad64 !important;
+}
+.dashboard-status{
+  min-height:38px;
+  padding:9px 15px;
+  border:1.5px solid #c69a68 !important;
+  border-radius:11px;
+  background:rgba(198,154,104,.10);
+  color:#f3d9b2;
+  font-size:12px;
+  font-weight:700;
+}
+button:hover:not(:disabled),
+input[type="button"]:hover:not(:disabled),
+input[type="submit"]:hover:not(:disabled),
+.button:hover,
+.chat-back:hover,
+a[role="button"]:hover,
+[role="button"]:hover{
+  transform:none !important;
+}
+button:active:not(:disabled),
+input[type="button"]:active:not(:disabled),
+input[type="submit"]:active:not(:disabled),
+.button:active,
+.chat-back:active,
+a[role="button"]:active,
+[role="button"]:active{
+  transform:none !important;
+}
+@media(max-width:700px){
+  .dashboard-header{
+    display:flex;
+    flex-direction:column;
+    align-items:stretch;
+    justify-content:center;
+    padding:12px 14px;
+    gap:10px;
+  }
+  .dashboard-header .brand{
+    align-self:center;
+    font-size:15px;
+    white-space:nowrap;
+  }
+  .dashboard-header .header-tools{
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:7px;
+    width:100%;
+  }
+  .dashboard-header .header-tools .chat-back,
+  .dashboard-header .header-tools .logout-button,
+  .dashboard-header .header-tools .user-chip{
+    width:100%;
+    min-width:0;
+    min-height:42px;
+    box-sizing:border-box;
+    padding:7px 5px;
+    font-size:11px;
+    text-align:center;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  .guest-dashboard{
+    width:calc(100% - 28px);
+    margin:20px auto 42px;
+  }
+  .dashboard-grid{
+    grid-template-columns:1fr;
+    gap:12px;
+  }
+  .dashboard-card{
+    min-height:160px;
+    padding:19px;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  button,.button,.chat-back,.dashboard-card-link{
+    transition:none !important;
+  }
+}
