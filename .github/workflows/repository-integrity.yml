@@ -71,7 +71,8 @@ jobs:
             025_guest_room_account_link.sql \
             026_notification_preference_enforcement.sql \
             027_seed_admin_roles.sql \
-            028_advertising_review_payment_fields.sql
+            028_advertising_review_payment_fields.sql \
+            029_registered_presence.sql
           do
             echo "Applying $file"
             psql -v ON_ERROR_STOP=1 -f "$file"
