@@ -1410,6 +1410,21 @@ app.post("/api/creator/rooms/:roomId/stage-requests/:requestId/decision", authen
   }
 });
 
+app.get("/api/rooms/:roomId/status", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  try {
+    const result = await pool.query(
+      "SELECT r.id, r.status, r.title, r.room_type AS \"roomType\", r.host_return_deadline AS \"hostReturnDeadline\", (r.host_return_deadline IS NOT NULL AND r.host_return_deadline > NOW()) AS \"hostAway\", CASE WHEN r.host_return_deadline > NOW() THEN GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (r.host_return_deadline - NOW()))))::int ELSE 0 END AS \"hostReturnSeconds\" FROM creator_live_rooms r JOIN creator_live_guest_participants p ON p.room_id = r.id WHERE r.id = $1 AND p.guest_id = $2 AND p.left_at IS NULL AND p.last_seen_at > NOW() - INTERVAL '60 seconds' LIMIT 1",
+      [roomId, req.user.sub]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: "عضویت فعال این دستگاه در اتاق پیدا نشد." });
+    res.json({ success: true, room: result.rows[0] });
+  } catch (error) {
+    console.error("Guest room status failed:", error.message);
+    res.status(503).json({ success: false, message: "وضعیت اتاق دریافت نشد." });
+  }
+});
 app.post("/api/rooms/:roomId/heartbeat", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   try {
     const result = await pool.query(
