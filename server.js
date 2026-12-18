@@ -2300,6 +2300,37 @@ app.post("/api/games/results", authenticate, gameResultLimit, async (req, res) =
     res.status(503).json({ success: false, message: "ذخیره رکورد بازی ممکن نشد." });
   }
 });
+app.get("/api/games/my-results", authenticate, gameResultLimit, async (req, res) => {
+  const userId = String(req.user && req.user.accountId || "");
+  if (!/^\\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای دیدن رکوردها باید با حساب ثبت‌نام‌شده وارد شوی." });
+  try {
+    const [recent, summary] = await Promise.all([
+      pool.query(
+        `SELECT game_key AS "gameKey", difficulty, score,
+                duration_seconds AS "durationSeconds", completed_at AS "completedAt"
+         FROM mini_game_user_history
+         WHERE user_id = $1
+         ORDER BY completed_at DESC
+         LIMIT 50`,
+        [userId]
+      ),
+      pool.query(
+        `SELECT game_key AS "gameKey", difficulty, MAX(score) AS "bestScore",
+                COUNT(*)::int AS "gamesPlayed"
+         FROM mini_game_user_history
+         WHERE user_id = $1
+         GROUP BY game_key, difficulty
+         ORDER BY game_key, difficulty`,
+        [userId]
+      )
+    ]);
+    res.json({ success: true, recent: recent.rows, summary: summary.rows });
+  } catch (error) {
+    console.error("My game results read failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت رکوردهای بازی ممکن نشد." });
+  }
+});
+
 app.get("/api/games/leaderboard", authenticate, gameResultLimit, async (req, res) => {
   const gameKey = String(req.query.gameKey || "");
   const difficulty = String(req.query.difficulty || "");
