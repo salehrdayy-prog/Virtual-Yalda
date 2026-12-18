@@ -319,6 +319,8 @@ function attachTrack(track, participant = null) {
     element.style.maxHeight = "100%";
     element.style.objectFit = "contain";
     element.style.objectPosition = "center";
+    element.style.transform = track.source === Track.Source.Camera ? "scaleX(-1)" : "none";
+    element.style.transformOrigin = "center";
     const tile = document.createElement("div");
     tile.className = "live-video-tile";
     tile.dataset.trackSid = String(track.sid || "");
