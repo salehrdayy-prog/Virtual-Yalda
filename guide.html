@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#100b12">
+<title>راهنمای مهمان | شب یلدای مجازی</title>
+<link rel="stylesheet" href="style.css?v=20261218-guestpanel1">
+<script defer src="config.js?v=20261217-roomchat1"></script>
+<script defer src="guide.js?v=20261218-guest1"></script>
+<script defer src="presence.js?v=20261218-presence2"></script>
+<script defer src="i18n.js?v=20261218-guestpanel12"></script>
+<style>
+.guide-page{width:min(900px,calc(100% - 24px));margin:24px auto 55px}.guide-heading,.guide-step,.guide-tour{padding:18px;border:1px solid #c69a6855;border-radius:17px;background:linear-gradient(145deg,#281923,#171018)}
+.guide-heading h1{font-size:25px;margin:6px 0}.guide-heading p,.guide-step p{color:#cbbac5;font-size:12px;line-height:2}
+.guide-steps{display:grid;gap:11px;margin-top:14px}.guide-step{display:grid;grid-template-columns:42px 1fr;gap:12px;align-items:start}.guide-number{width:38px;height:38px;display:grid;place-items:center;border:1px solid #c69a68;border-radius:12px;color:#f1d29a;font-weight:800}.guide-step h2{font-size:15px;margin:0 0 6px}.guide-step a{color:#e5bd75;font-size:12px}
+.guide-tour{margin-top:16px}.guide-tour[hidden]{display:none}.guide-tour h2{font-size:18px}.guide-tour-text{font-size:14px;line-height:2;color:#f4e8f0;min-height:110px}.guide-tour-actions{display:flex;gap:8px;flex-wrap:wrap}.guide-tour-actions button{min-height:40px;padding:8px 14px;border:1.5px solid #c69a68;border-radius:10px;background:#34202e;color:#f5eaf0;font:inherit;cursor:pointer}.guide-tour-progress{height:6px;border-radius:8px;background:#493047;overflow:hidden;margin:12px 0}.guide-tour-progress span{display:block;height:100%;width:0;background:#e5bd75}
+</style>
+</head>
+<body>
+<header class="site-header dashboard-header"><a class="brand" href="dashboard.html"><span class="brand-mark">❋</span><span>شب یلدای مجازی</span></a><a class="chat-back" href="dashboard.html">بازگشت به پنل مهمان</a></header>
+<main class="guide-page">
+<section class="guide-heading"><span class="section-kicker">راهنمای شروع</span><h1>راهنمای پنل مهمان</h1><p>این راهنما مسیرهای اصلی را قدم‌به‌قدم معرفی می‌کند. برای دیدن راهنمای مرحله‌ای، دکمه شروع تور را بزن.</p><button id="startGuideTour" class="button button-primary" type="button">شروع تور راهنما</button></section>
+<section class="guide-tour" id="guideTour" hidden aria-live="polite">
+<div class="guide-tour-progress"><span id="guideProgress"></span></div><p id="guideStepCount" class="section-kicker"></p><h2 id="guideTourTitle"></h2><p id="guideTourText" class="guide-tour-text"></p>
+<div class="guide-tour-actions"><button id="guidePrevious" type="button">مرحله قبل</button><button id="guideNext" type="button">مرحله بعد</button><button id="guideClose" type="button">پایان تور</button></div>
+</section>
+<section class="guide-steps">
+<article class="guide-step"><span class="guide-number">۱</span><div><h2>حساب و پروفایل</h2><p>نام نمایشی و تنظیمات حریم خصوصی را از پروفایل مدیریت کن.</p><a href="profile.html">رفتن به پروفایل</a></div></article>
+<article class="guide-step"><span class="guide-number">۲</span><div><h2>بازی‌ها و رکوردها</h2><p>بازی‌های انفرادی، فال حافظ، جدول رتبه‌بندی و رکوردهای خودت را ببین.</p><a href="games.html">رفتن به سرگرمی‌ها</a></div></article>
+<article class="guide-step"><span class="guide-number">۳</span><div><h2>چالش‌ها</h2><p>به چالش منتشرشده بپیوند، پاسخ‌ها را ذخیره و در پایان تحویل بده.</p><a href="challenges.html">دیدن چالش‌ها</a></div></article>
+<article class="guide-step"><span class="guide-number">۴</span><div><h2>داستان‌سازی و مسابقه گروهی</h2><p>داستان مشترک بساز یا وارد دوئل اطلاعاتی و مسابقه گروهی شو.</p><a href="story.html">داستان گروهی</a> · <a href="multiplayer.html">بازی‌های چندنفره</a></div></article>
+<article class="guide-step"><span class="guide-number">۵</span><div><h2>اتاق‌های صوتی و تصویری</h2><p>اتاق زنده را انتخاب کن. میکروفون و دوربین در شروع خاموش‌اند و فقط با انتخاب خودت فعال می‌شوند.</p><a href="rooms.html?type=video">دیدن اتاق‌ها</a></div></article>
+<article class="guide-step"><span class="guide-number">۶</span><div><h2>چت و گزارش کاربران</h2><p>در چت عمومی پیام بفرست. برای دیدن پروفایل یا گزارش یک نفر روی نامش بزن.</p><a href="chat.html">رفتن به چت عمومی</a></div></article>
+<article class="guide-step"><span class="guide-number">۷</span><div><h2>اعلان‌ها و علاقه‌مندی‌ها</h2><p>اعلان‌ها و تنظیماتشان را مدیریت کن و پروفایل‌های موردعلاقه‌ات را ذخیره کن.</p><a href="notifications.html">اعلان‌ها</a> · <a href="favorites.html">علاقه‌مندی‌ها</a></div></article>
+<article class="guide-step"><span class="guide-number">۸</span><div><h2>پیگیری گزارش‌ها</h2><p>وضعیت گزارش‌هایی را که برای مدیریت فرستاده‌ای بررسی کن.</p><a href="my-reports.html">گزارش‌های من</a></div></article>
+</section>
+</main>
+</body>
+</html>
