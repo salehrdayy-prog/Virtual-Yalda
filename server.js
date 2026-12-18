@@ -1520,6 +1520,193 @@ app.post("/api/challenges/:challengeId/submit", authenticate, requireGuest, gues
   }
 });
 
+app.get("/api/story-rooms", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT g.id, g.session_id AS "sessionId", s.session_code AS "sessionCode",
+              s.session_settings->>'title' AS title, g.current_turn AS "currentTurn",
+              g.max_players AS "maxPlayers", g.story_status AS status,
+              COUNT(p.id) FILTER (WHERE p.player_status IN ('joined','playing'))::int AS "playerCount",
+              EXISTS (SELECT 1 FROM mini_game_session_players mine WHERE mine.session_id = s.id AND mine.user_id = $1 AND mine.player_status IN ('joined','playing','finished')) AS "isJoined"
+       FROM group_story_rooms g
+       JOIN mini_game_sessions s ON s.id = g.session_id
+       LEFT JOIN mini_game_session_players p ON p.session_id = s.id
+       WHERE g.story_status IN ('open','paused') AND s.status = 'active'
+       GROUP BY g.id, s.id
+       ORDER BY g.created_at DESC
+       LIMIT 60`,
+      [req.user.accountId]
+    );
+    res.json({ success: true, rooms: result.rows });
+  } catch (error) {
+    console.error("Group story list failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت داستان‌های گروهی ممکن نشد." });
+  }
+});
+
+app.post("/api/story-rooms", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const title = String(req.body && req.body.title || "").normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F<>]/g, "").trim().slice(0, 120);
+  const maxPlayers = Number(req.body && req.body.maxPlayers || 8);
+  const turnLimit = Number(req.body && req.body.turnLimit || 1);
+  if (title.length < 3 || !Number.isInteger(maxPlayers) || maxPlayers < 2 || maxPlayers > 30 || !Number.isInteger(turnLimit) || turnLimit < 1 || turnLimit > 20) {
+    return res.status(400).json({ success: false, message: "عنوان، ظرفیت یا تعداد نوبت‌ها معتبر نیست." });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const code = crypto.randomUUID().replace(/-/g, "").slice(0, 20).toUpperCase();
+    const session = await client.query(
+      "INSERT INTO mini_game_sessions (session_code, game_key, owner_user_id, mode, difficulty, status, session_settings) VALUES ($1, 'group_story', $2, 'multiplayer', 'medium', 'active', $3::jsonb) RETURNING id",
+      [code, req.user.accountId, JSON.stringify({ title })]
+    );
+    const story = await client.query(
+      "INSERT INTO group_story_rooms (session_id, turn_limit, current_turn, max_players, story_status) VALUES ($1, $2, 0, $3, 'open') RETURNING id",
+      [session.rows[0].id, turnLimit, maxPlayers]
+    );
+    await client.query(
+      "INSERT INTO mini_game_session_players (session_id, user_id, player_status, joined_at) VALUES ($1, $2, 'joined', NOW()) ON CONFLICT (session_id, user_id) DO NOTHING",
+      [session.rows[0].id, req.user.accountId]
+    );
+    await client.query("COMMIT");
+    res.status(201).json({ success: true, roomId: story.rows[0].id, message: "اتاق داستان گروهی ساخته شد." });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Group story creation failed:", error.message);
+    res.status(503).json({ success: false, message: "ساخت اتاق داستان گروهی ممکن نشد." });
+  } finally {
+    client.release();
+  }
+});
+
+app.get("/api/story-rooms/:roomId", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  try {
+    const room = await pool.query(
+      `SELECT g.id, g.session_id AS "sessionId", g.turn_limit AS "turnLimit",
+              g.current_turn AS "currentTurn", g.max_players AS "maxPlayers",
+              g.story_status AS status, s.session_code AS "sessionCode",
+              s.session_settings->>'title' AS title, s.owner_user_id AS "ownerUserId",
+              u.display_name AS "ownerDisplayName",
+              COUNT(p.id) FILTER (WHERE p.player_status IN ('joined','playing'))::int AS "playerCount",
+              EXISTS (SELECT 1 FROM mini_game_session_players mine WHERE mine.session_id = s.id AND mine.user_id = $2 AND mine.player_status IN ('joined','playing','finished')) AS "isJoined",
+              BOOL_OR(p.user_id = $2 AND p.player_status IN ('joined','playing')) AS "canContribute"
+       FROM group_story_rooms g
+       JOIN mini_game_sessions s ON s.id = g.session_id
+       JOIN users u ON u.id = s.owner_user_id
+       LEFT JOIN mini_game_session_players p ON p.session_id = s.id
+       WHERE g.id = $1
+       GROUP BY g.id, s.id, u.id
+       LIMIT 1`,
+      [roomId, req.user.accountId]
+    );
+    if (!room.rowCount) return res.status(404).json({ success: false, message: "اتاق داستان پیدا نشد." });
+    const contributions = await pool.query(
+      `SELECT c.turn_number AS "turnNumber", c.contribution, c.submitted_at AS "submittedAt",
+              u.display_name AS "displayName"
+       FROM group_story_contributions c
+       JOIN users u ON u.id = c.user_id
+       WHERE c.story_room_id = $1
+       ORDER BY c.turn_number ASC`,
+      [roomId]
+    );
+    res.json({ success: true, room: room.rows[0], contributions: contributions.rows });
+  } catch (error) {
+    console.error("Group story detail failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت داستان ممکن نشد." });
+  }
+});
+
+app.post("/api/story-rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const room = await client.query(
+      "SELECT g.session_id AS \"sessionId\", g.max_players AS \"maxPlayers\", g.story_status AS status FROM group_story_rooms g WHERE g.id = $1 FOR UPDATE",
+      [roomId]
+    );
+    if (!room.rowCount || room.rows[0].status !== "open") {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ success: false, message: "این داستان دیگر برای پیوستن باز نیست." });
+    }
+    const count = await client.query("SELECT COUNT(*)::int AS count FROM mini_game_session_players WHERE session_id = $1 AND player_status IN ('joined','playing')", [room.rows[0].sessionId]);
+    const existing = await client.query("SELECT id FROM mini_game_session_players WHERE session_id = $1 AND user_id = $2 AND player_status IN ('joined','playing')", [room.rows[0].sessionId, req.user.accountId]);
+    if (!existing.rowCount && count.rows[0].count >= room.rows[0].maxPlayers) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ success: false, message: "ظرفیت این داستان تکمیل است." });
+    }
+    await client.query(
+      "INSERT INTO mini_game_session_players (session_id, user_id, player_status, joined_at) VALUES ($1, $2, 'joined', NOW()) ON CONFLICT (session_id, user_id) DO UPDATE SET player_status = 'joined', joined_at = COALESCE(mini_game_session_players.joined_at, NOW())",
+      [room.rows[0].sessionId, req.user.accountId]
+    );
+    await client.query("COMMIT");
+    res.json({ success: true, message: "به داستان گروهی پیوستی." });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Group story join failed:", error.message);
+    res.status(503).json({ success: false, message: "پیوستن به داستان ممکن نشد." });
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/story-rooms/:roomId/contributions", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  const contribution = String(req.body && req.body.contribution || "").normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F<>]/g, "").trim().slice(0, 1200);
+  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId)) || contribution.length < 1) return res.status(400).json({ success: false, message: "متن داستان یا شناسه اتاق معتبر نیست." });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const room = await client.query("SELECT g.session_id AS \"sessionId\", g.current_turn AS \"currentTurn\", g.story_status AS status FROM group_story_rooms g WHERE g.id = $1 FOR UPDATE", [roomId]);
+    if (!room.rowCount || room.rows[0].status !== "open") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ success: false, message: "این داستان در حال حاضر پذیرای ادامه متن نیست." });
+    }
+    const player = await client.query("SELECT id FROM mini_game_session_players WHERE session_id = $1 AND user_id = $2 AND player_status IN ('joined','playing') LIMIT 1", [room.rows[0].sessionId, req.user.accountId]);
+    if (!player.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(403).json({ success: false, message: "ابتدا به داستان گروهی بپیوند." });
+    }
+    const nextTurn = Number(room.rows[0].currentTurn) + 1;
+    await client.query(
+      "INSERT INTO group_story_contributions (story_room_id, user_id, turn_number, contribution) VALUES ($1, $2, $3, $4)",
+      [roomId, req.user.accountId, nextTurn, contribution]
+    );
+    await client.query("UPDATE group_story_rooms SET current_turn = $2 WHERE id = $1", [roomId, nextTurn]);
+    await client.query("COMMIT");
+    res.status(201).json({ success: true, message: "بخش داستانت ثبت شد." });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Group story contribution failed:", error.message);
+    res.status(503).json({ success: false, message: "ثبت بخش داستان ممکن نشد." });
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/story-rooms/:roomId/close", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  try {
+    const result = await pool.query(
+      `UPDATE group_story_rooms g
+       SET story_status = 'completed'
+       FROM mini_game_sessions s
+       WHERE g.id = $1 AND g.session_id = s.id AND s.owner_user_id = $2 AND g.story_status IN ('open','paused')
+       RETURNING g.session_id AS "sessionId"`,
+      [roomId, req.user.accountId]
+    );
+    if (!result.rowCount) return res.status(403).json({ success: false, message: "فقط سازنده داستان می‌تواند آن را پایان دهد." });
+    await pool.query("UPDATE mini_game_sessions SET status = 'completed', ended_at = NOW() WHERE id = $1", [result.rows[0].sessionId]);
+    res.json({ success: true, message: "داستان گروهی پایان یافت." });
+  } catch (error) {
+    console.error("Group story close failed:", error.message);
+    res.status(503).json({ success: false, message: "پایان‌دادن داستان ممکن نشد." });
+  }
+});
+
 app.get("/api/rooms/live", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   try {
     const result = await pool.query(
