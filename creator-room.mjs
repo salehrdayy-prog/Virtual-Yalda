@@ -20,6 +20,7 @@ let roomChatEnabled = true;
 let stageQueueTimer = null;
 let hostParticipantTimer = null;
 let hostPollTimer = null;
+let cameraFacingMode = "user";
 
 
 async function hostHeartbeat() {
@@ -303,6 +304,12 @@ function updateButtons() {
   $("micButton").disabled = !connected || busy;
   $("cameraButton").disabled = !connected || roomType !== "video" || busy;
   $("cameraButton").hidden = roomType === "audio";
+  $("switchCameraButton").hidden = roomType !== "video";
+  $("switchCameraButton").disabled = !connected || !cameraTrack || busy;
+  $("layoutButton").hidden = roomType !== "video";
+  $("layoutButton").disabled = !connected || busy;
+  $("fullscreenButton").hidden = roomType !== "video";
+  $("fullscreenButton").disabled = !connected || busy;
   $("leaveButton").disabled = !connected || busy;
   $("micButton").textContent = micTrack ? "خاموش‌کردن میکروفون" : "فعال‌کردن میکروفون";
   $("cameraButton").textContent = cameraTrack ? "خاموش‌کردن دوربین" : "فعال‌کردن دوربین";
@@ -319,8 +326,8 @@ function attachTrack(track, participant = null) {
     element.style.maxHeight = "100%";
     element.style.objectFit = "contain";
     element.style.objectPosition = "center";
-    element.style.transform = track.source === Track.Source.Camera ? "scaleX(-1)" : "none";
-    element.style.transformOrigin = "center";
+    const isLocalCamera = track.source === Track.Source.Camera && participant === room?.localParticipant;
+    element.classList.toggle("local-camera-preview", Boolean(isLocalCamera));
     const tile = document.createElement("div");
     tile.className = "live-video-tile";
     tile.dataset.trackSid = String(track.sid || "");
@@ -425,6 +432,7 @@ async function connect() {
 
     hostIdentity = String(data.identity || "");
     roomType = data.room.roomType;
+    document.querySelector(".live-panel")?.classList.toggle("video-call-active", roomType === "video");
     $("liveTitle").textContent = data.room.title;
     $("liveMeta").textContent =
       (roomType === "audio" ? "اتاق صوتی" : "اتاق تصویری") +
@@ -555,7 +563,7 @@ async function toggleCamera() {
         resolution: VideoPresets.h720.resolution
       });
       await room.localParticipant.publishTrack(cameraTrack);
-      attachTrack(cameraTrack);
+      attachTrack(cameraTrack, room.localParticipant);
       status("دوربین روشن شد.");
     }
   } catch (error) {
@@ -569,6 +577,17 @@ async function toggleCamera() {
     updateButtons();
   }
 }
+
+async function switchCamera() {
+  if (!room || roomType !== "video" || !cameraTrack || busy) return;
+  busy = true; updateButtons();
+  const nextMode = cameraFacingMode === "user" ? "environment" : "user";
+  try { await cameraTrack.restartTrack({ facingMode: nextMode, resolution: VideoPresets.h720.resolution }); cameraFacingMode = nextMode; status(nextMode === "user" ? "دوربین جلو فعال شد." : "دوربین عقب فعال شد."); }
+  catch (error) { status("تعویض دوربین در این دستگاه پشتیبانی نشد: " + (error.message || "خطای دوربین")); }
+  finally { busy = false; updateButtons(); }
+}
+function toggleVideoLayout() { const stage=$("liveStage"); stage.classList.toggle("focus-layout"); $("layoutButton").textContent=stage.classList.contains("focus-layout")?"نمای شبکه‌ای":"نمای متمرکز"; }
+async function toggleVideoFullscreen() { const stage=$("liveStage"); try { if(document.fullscreenElement) await document.exitFullscreen(); else if(stage.requestFullscreen) await stage.requestFullscreen(); else status("تمام‌صفحه در این مرورگر پشتیبانی نمی‌شود."); } catch(error) { status("تمام‌صفحه فعال نشد: "+(error.message||"خطای مرورگر")); } }
 
 async function leave() {
   if (!room || busy) return;
@@ -624,6 +643,9 @@ $("chatToggleButton").addEventListener("click", toggleRoomChat);
 $("connectButton").addEventListener("click", connect);
 $("micButton").addEventListener("click", toggleMicrophone);
 $("cameraButton").addEventListener("click", toggleCamera);
+$("switchCameraButton").addEventListener("click", switchCamera);
+$("layoutButton").addEventListener("click", toggleVideoLayout);
+$("fullscreenButton").addEventListener("click", toggleVideoFullscreen);
 $("shareScreenButton").addEventListener("click", toggleScreenShare);
 $("leaveButton").addEventListener("click", leave);
 
