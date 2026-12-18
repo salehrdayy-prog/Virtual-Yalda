@@ -943,17 +943,34 @@ app.post("/api/creator/rooms/:roomId/heartbeat", authenticate, requireBlogger, h
 });
 app.post("/api/creator/rooms/:roomId/disconnect", authenticate, requireBlogger, hostPresenceLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(roomId)) {
-    return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  if (!validRoomId(roomId)) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  const identity = String(req.body && req.body.identity || "");
+  const expectedPrefix = "blogger_" + String(req.user.sub) + "_";
+  if (identity && (!identity.startsWith(expectedPrefix) || identity.length > 180)) {
+    return res.status(400).json({ success: false, message: "شناسه اتصال برگزارکننده معتبر نیست." });
   }
   try {
+    if (identity && process.env.LIVEKIT_URL && process.env.LIVEKIT_API_KEY && process.env.LIVEKIT_API_SECRET) {
+      try {
+        const { RoomServiceClient } = await import("livekit-server-sdk");
+        const service = new RoomServiceClient(liveKitHttpUrl(), process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET);
+        const participants = await service.listParticipants("vy_" + roomId.replace(/-/g, ""));
+        const anotherHostIsConnected = participants.some(participant =>
+          participant.identity !== identity && participant.identity.startsWith(expectedPrefix)
+        );
+        if (anotherHostIsConnected) {
+          await pool.query(
+            "UPDATE creator_live_rooms SET host_last_seen_at = NOW(), host_disconnected_at = NULL, host_return_deadline = NULL, updated_at = NOW() WHERE id = $1 AND creator_user_id = $2 AND status = 'live'",
+            [roomId, req.user.sub]
+          );
+          return res.json({ success: true, stillConnectedOnAnotherDevice: true, message: "برگزارکننده از دستگاه دیگری همچنان متصل است." });
+        }
+      } catch (presenceError) {
+        console.warn("Could not verify other host devices before disconnect:", presenceError.message);
+      }
+    }
     const result = await pool.query(
-      `UPDATE creator_live_rooms
-       SET host_disconnected_at = COALESCE(host_disconnected_at, NOW()),
-           host_return_deadline = COALESCE(host_return_deadline, NOW() + INTERVAL '5 minutes'),
-           updated_at = NOW()
-       WHERE id = $1 AND creator_user_id = $2 AND status = 'live'
-       RETURNING host_return_deadline AS "hostReturnDeadline"`,
+      "UPDATE creator_live_rooms SET host_disconnected_at = COALESCE(host_disconnected_at, NOW()), host_return_deadline = COALESCE(host_return_deadline, NOW() + INTERVAL '5 minutes'), updated_at = NOW() WHERE id = $1 AND creator_user_id = $2 AND status = 'live' RETURNING host_return_deadline AS \"hostReturnDeadline\"",
       [roomId, req.user.sub]
     );
     if (!result.rowCount) return res.status(409).json({ success: false, message: "اتاق زنده‌ای برای ثبت خروج پیدا نشد." });
@@ -1001,8 +1018,9 @@ app.post("/api/creator/rooms/:roomId/livekit-token", authenticate, requireBlogge
       "UPDATE creator_live_rooms SET status = 'live', started_at = COALESCE(started_at, NOW()), host_last_seen_at = NOW(), host_disconnected_at = NULL, host_return_deadline = NULL, updated_at = NOW() WHERE id = $1 AND creator_user_id = $2 AND status IN ('scheduled', 'live')",
       [roomId, req.user.sub]
     );
+    const hostIdentity = "blogger_" + String(req.user.sub) + "_" + crypto.randomUUID();
     const access = new AccessToken(liveKitKey, liveKitSecret, {
-      identity: "blogger_" + String(req.user.sub) + "_" + crypto.randomUUID(),
+      identity: hostIdentity,
       name: String(req.user.displayName || "Blogger").slice(0, 64),
       ttl: "2h"
     });
@@ -1021,6 +1039,7 @@ app.post("/api/creator/rooms/:roomId/livekit-token", authenticate, requireBlogge
       success: true,
       serverUrl: liveKitUrl,
       token,
+      identity: hostIdentity,
       room: { id: room.id, title: room.title, roomType: room.room_type, capacity: room.capacity }
     });
   } catch (error) {
