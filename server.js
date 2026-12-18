@@ -1898,19 +1898,23 @@ app.get("/api/chat/messages", authenticate, chatReadLimit, async (req, res) => {
     let result;
     if (afterIdText) {
       result = await pool.query(
-        `SELECT id, display_name AS "displayName", message_text AS "messageText", created_at AS "createdAt"
-         FROM virtual_yalda.guest_chat_messages
-         WHERE status = 'visible' AND id > $1
-         ORDER BY id ASC
+        `SELECT m.id, m.display_name AS "displayName", m.message_text AS "messageText",
+                m.created_at AS "createdAt", u.username
+         FROM virtual_yalda.guest_chat_messages m
+         LEFT JOIN users u ON u.id = m.account_id
+         WHERE m.status = 'visible' AND m.id > $1
+         ORDER BY m.id ASC
          LIMIT 100`,
         [afterIdText]
       );
     } else {
       result = await pool.query(
-        `SELECT id, display_name AS "displayName", message_text AS "messageText", created_at AS "createdAt"
-         FROM virtual_yalda.guest_chat_messages
-         WHERE status = 'visible'
-         ORDER BY id DESC
+        `SELECT m.id, m.display_name AS "displayName", m.message_text AS "messageText",
+                m.created_at AS "createdAt", u.username
+         FROM virtual_yalda.guest_chat_messages m
+         LEFT JOIN users u ON u.id = m.account_id
+         WHERE m.status = 'visible'
+         ORDER BY m.id DESC
          LIMIT 50`
       );
       result.rows.reverse();
@@ -1947,12 +1951,18 @@ app.post("/api/chat/messages", authenticate, chatWriteLimit, async (req, res) =>
       return res.status(429).json({ success: false, message: "برای ارسال پیام بعدی کمی صبر کن." });
     }
 
+    const accountId = String(req.user && req.user.accountId || "");
+    if (!/^\\d+$/.test(accountId)) {
+      return res.status(403).json({ success: false, message: "برای ارسال پیام باید با حساب مهمان ثبت‌نام‌شده وارد شوی." });
+    }
     const result = await pool.query(
-      `INSERT INTO virtual_yalda.guest_chat_messages (guest_id, display_name, message_text)
-       VALUES ($1, $2, $3)
+      `INSERT INTO virtual_yalda.guest_chat_messages (guest_id, account_id, display_name, message_text)
+       VALUES ($1, $2, $3, $4)
        RETURNING id, display_name AS "displayName", message_text AS "messageText", created_at AS "createdAt"`,
-      [guestId, displayName, messageText]
+      [guestId, accountId, displayName, messageText]
     );
+    const profile = await pool.query("SELECT username FROM users WHERE id = $1 LIMIT 1", [accountId]);
+    if (profile.rowCount) result.rows[0].username = profile.rows[0].username;
     res.status(201).json({ success: true, message: result.rows[0] });
   } catch (error) {
     console.error("Chat message insert failed:", error.message);
