@@ -27,6 +27,7 @@ const $ = id => document.getElementById(id);
 
 function setLanguage(language) {
   currentLanguage = language;
+  try { localStorage.setItem("virtual_yalda_language", language); } catch {}
   const en = language === "en";
   document.documentElement.lang = language;
   document.documentElement.dir = en ? "ltr" : "rtl";
@@ -38,6 +39,8 @@ function setLanguage(language) {
   $("languageToggle").textContent = en ? "FA" : "EN";
   document.title = en ? "Virtual Yalda" : "شب یلدای مجازی | Virtual Yalda";
 }
+
+window.setLandingLanguage = setLanguage;
 
 function showToast(message) {
   const toast = $("toast");
@@ -161,10 +164,6 @@ async function submitGuestAccount() {
 
 document.addEventListener("DOMContentLoaded", () => {
   if ($("year")) $("year").textContent = new Date().getFullYear();
-  $("languageToggle").addEventListener("click", () => {
-    setLanguage(currentLanguage === "fa" ? "en" : "fa");
-    updateHeader();
-  });
   $("logoutButton").addEventListener("click", () => {
     clearSession();
     showToast(currentLanguage === "fa" ? "از جشن خارج شدی." : "You have signed out.");
@@ -225,7 +224,7 @@ document.addEventListener("DOMContentLoaded", () => {
       button.textContent = guestAuthMode === "register" ? "ساخت حساب مهمان" : "ورود به حساب";
     }
   });
-  setLanguage("fa");
+  setLanguage(localStorage.getItem("virtual_yalda_language") === "en" ? "en" : "fa");
   updateHeader();
   const existingUser = storedUser();
   const existingToken = localStorage.getItem(TOKEN_KEY);
