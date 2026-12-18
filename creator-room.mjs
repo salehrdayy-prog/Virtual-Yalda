@@ -12,6 +12,7 @@ let roomType = "audio";
 let busy = false;
 let hostHeartbeatTimer = null;
 let hostDisconnectSent = false;
+let hostIdentity = "";
 let chatTimer = null;
 let chatSeenIds = new Set();
 let roomChatEnabled = true;
@@ -54,7 +55,7 @@ async function notifyHostDisconnect() {
       method: "POST",
       keepalive: true,
       headers: { Authorization: "Bearer " + getToken(), "Content-Type": "application/json" },
-      body: "{}"
+      body: JSON.stringify({ identity: hostIdentity })
     });
   } catch {}
 }
@@ -275,6 +276,7 @@ async function connect() {
       throw new Error(data.message || "دریافت مجوز اتصال ناموفق بود.");
     }
 
+    hostIdentity = String(data.identity || "");
     roomType = data.room.roomType;
     $("liveTitle").textContent = data.room.title;
     $("liveMeta").textContent =
