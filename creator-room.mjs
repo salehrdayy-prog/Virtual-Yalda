@@ -120,6 +120,7 @@ async function toggleRoomChat(){
 
 async function loadHostPolls(){
  if(!room)return;
+ $("hostPollPanel").hidden=false;
  try{
   const response=await fetch(API+"/api/creator/rooms/"+encodeURIComponent(roomId)+"/polls",{headers:{Authorization:"Bearer "+getToken()},cache:"no-store"});
   const data=await response.json().catch(()=>({}));
@@ -458,6 +459,7 @@ async function connect() {
       hostPollTimer = null;
       $("stageRequestPanel").hidden = true;
       $("hostParticipantPanel").hidden = true;
+      $("hostPollPanel").hidden = true;
       $("roomChatPanel").hidden = true;
       $("audioRoomPanel").hidden = true;
       $("liveStage").hidden = false;
@@ -599,6 +601,7 @@ async function leave() {
     hostHeartbeatTimer = null;
     $("stageRequestPanel").hidden = true;
     $("hostParticipantPanel").hidden = true;
+    $("hostPollPanel").hidden = true;
     $("roomChatPanel").hidden = true;
     $("liveStage").replaceChildren(
       Object.assign(document.createElement("p"), {
