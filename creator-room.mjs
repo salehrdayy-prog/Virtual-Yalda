@@ -313,8 +313,9 @@ async function toggleScreenShare() {
     return;
   }
   $("shareScreenButton").disabled = true;
+  let tracks = [];
   try {
-    const tracks = await createLocalScreenTracks({ audio: false, resolution: VideoPresets.h720.resolution });
+    tracks = await createLocalScreenTracks({ audio: false, resolution: VideoPresets.h720.resolution });
     for (const track of tracks) {
       await room.localParticipant.publishTrack(track);
       screenTracks.push(track);
@@ -411,9 +412,11 @@ async function connect() {
       $("liveStage").hidden = false;
       $("liveStage").replaceChildren();
       micTrack = null;
-      cameraTrack = null;
+      if (cameraTrack) { removeTrack(cameraTrack); cameraTrack.stop(); cameraTrack = null; }
+      for (const track of screenTracks) { removeTrack(track); track.stop(); }
       screenTracks = [];
       $("liveStage").replaceChildren();
+      $("shareScreenButton").textContent = "اشتراک صفحه";
       clearInterval(hostParticipantTimer);
       hostParticipantTimer = null;
       status("اتصال قطع شد.");
@@ -484,14 +487,9 @@ async function toggleCamera() {
   try {
     if (cameraTrack) {
       await room.localParticipant.unpublishTrack(cameraTrack);
+      removeTrack(cameraTrack);
       cameraTrack.stop();
       cameraTrack = null;
-      $("liveStage").replaceChildren(
-        Object.assign(document.createElement("p"), {
-          className: "live-note",
-          textContent: "دوربین خاموش است."
-        })
-      );
       status("دوربین خاموش شد.");
     } else {
       cameraTrack = await createLocalVideoTrack({
@@ -564,6 +562,7 @@ $("chatToggleButton").addEventListener("click", toggleRoomChat);
 $("connectButton").addEventListener("click", connect);
 $("micButton").addEventListener("click", toggleMicrophone);
 $("cameraButton").addEventListener("click", toggleCamera);
+$("shareScreenButton").addEventListener("click", toggleScreenShare);
 $("leaveButton").addEventListener("click", leave);
 
 roomId = new URLSearchParams(location.search).get("room") || "";
