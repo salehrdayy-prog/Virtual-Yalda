@@ -941,6 +941,26 @@
   "برای شروع، بازیکنان لازم باید به اتاق بپیوندند.": "Enough players must join before the game can start."
 });
  Object.assign(dictionary,{"پایان‌یافته":"Completed","دیدن نتیجه":"View result"});
+ Object.assign(dictionary,{
+  "راهنمای مهمان | شب یلدای مجازی": "Guest guide | Virtual Yalda",
+  "راهنمای شروع": "Getting started",
+  "راهنمای پنل مهمان": "Guest dashboard guide",
+  "این راهنما مسیرهای اصلی را قدم‌به‌قدم معرفی می‌کند. برای دیدن راهنمای مرحله‌ای، دکمه شروع تور را بزن.": "This guide introduces the main sections. Press Start walkthrough for a step-by-step tour.",
+  "شروع تور راهنما": "Start walkthrough",
+  "مرحله قبل": "Previous step",
+  "مرحله بعد": "Next step",
+  "پایان تور": "Finish tour",
+  "مرحله": "Step",
+  "از": "of",
+  "به پنل مهمان خوش آمدی": "Welcome to the guest dashboard",
+  "پروفایل و حریم خصوصی": "Profile and privacy",
+  "بازی و چالش": "Games and challenges",
+  "بازی گروهی": "Group games",
+  "اتاق زنده": "Live rooms",
+  "چت و گزارش": "Chat and reporting",
+  "اعلان‌ها و پیگیری": "Notifications and tracking",
+  "نام افراد در چت قابل انتخاب است. با بازکردن پروفایل می‌توانی واکنش ثبت کنی، نظر بگذاری یا رفتار نامناسب را گزارش بدهی.": "Names in chat are clickable. Open a profile to react, comment, or report inappropriate behavior."
+});
  const reverse=Object.fromEntries(Object.entries(dictionary).map(([fa,en])=>[en,fa]));
  const $=(selector,root=document)=>root.querySelector(selector);
  const clean=value=>String(value||"").replace(/\s+/g," ").trim();
