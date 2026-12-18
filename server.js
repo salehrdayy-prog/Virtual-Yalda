@@ -1031,7 +1031,7 @@ app.post("/api/creator/rooms/:roomId/livekit-token", authenticate, requireBlogge
       canSubscribe: true,
       canPublishSources: room.room_type === "audio"
         ? [TrackSource.MICROPHONE]
-        : [TrackSource.MICROPHONE, TrackSource.CAMERA],
+        : [TrackSource.MICROPHONE, TrackSource.CAMERA, TrackSource.SCREEN_SHARE],
       canPublishData: true
     });
     const token = await access.toJwt();
