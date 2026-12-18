@@ -927,6 +927,15 @@
   "امتیاز": "Score",
   "رتبه": "Rank"
 });
+ Object.assign(dictionary,{
+  "خروج از اتاق": "Leave room",
+  "با خروج تو، مسابقه برای همه پایان می‌یابد. ادامه می‌دهی؟": "If you leave, the match will end for everyone. Continue?",
+  "با خروج یک بازیکن، این مسابقه پایان یافت.": "The match ended because a player left.",
+  "این اتاق دیگر فعال نیست.": "This room is no longer active.",
+  "عضویت فعالی در این اتاق پیدا نشد.": "No active membership was found in this room.",
+  "بازی‌های دونفره و گروهی": "Two-player and group games",
+  "پاسخ درست فقط پس از ثبت پاسخ همه بازیکنان آشکار می‌شود.": "Correct answers are revealed only after all players submit."
+});
  const reverse=Object.fromEntries(Object.entries(dictionary).map(([fa,en])=>[en,fa]));
  const $=(selector,root=document)=>root.querySelector(selector);
  const clean=value=>String(value||"").replace(/\s+/g," ").trim();
