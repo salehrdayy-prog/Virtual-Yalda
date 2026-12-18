@@ -961,6 +961,46 @@
   "اعلان‌ها و پیگیری": "Notifications and tracking",
   "نام افراد در چت قابل انتخاب است. با بازکردن پروفایل می‌توانی واکنش ثبت کنی، نظر بگذاری یا رفتار نامناسب را گزارش بدهی.": "Names in chat are clickable. Open a profile to react, comment, or report inappropriate behavior."
 });
+ Object.assign(dictionary,{
+  "🏅 چالش‌های بلاگرها": "🏅 Blogger challenges",
+  "چالش‌های فعال را ببین، به‌صورت انفرادی یا گروهی شرکت کن، پاسخ‌هایت را ذخیره و در پایان تحویل بده.": "Browse active challenges, join individually or as a team, save your answers, and submit them when finished.",
+  "در حال دریافت چالش‌ها...": "Loading challenges...",
+  "چالش‌های فعال به‌روز هستند.": "Active challenges are up to date.",
+  "فعلاً چالش فعالی برای شرکت وجود ندارد.": "There are no active challenges to join right now.",
+  "فعلاً چالش منتشرشده و فعالی وجود ندارد. پس از انتشار چالش توسط برگزارکنندگان، اینجا نمایش داده می‌شود.": "There are no published active challenges yet. They will appear here when hosts publish them.",
+  "گروهی": "Team",
+  "انفرادی": "Individual",
+  "عضو چالش هستی": "You joined this challenge",
+  "پاسخ تحویل داده شد": "Answers submitted",
+  "سطح: ": "Difficulty: ",
+  "پرسش‌ها: ": "Questions: ",
+  "شرکت‌کنندگان: ": "Participants: ",
+  "انتخاب گروه": "Select a team",
+  "هنوز گروهی ساخته نشده است": "No teams have been created yet",
+  "پیوستن به چالش": "Join challenge",
+  "ادامه چالش": "Continue challenge",
+  "مشاهده پاسخ‌های تحویل‌شده": "View submitted answers",
+  "بازگشت به فهرست چالش‌ها": "Back to challenge list",
+  "تحویل نهایی پاسخ‌ها": "Submit final answers",
+  "پاسخت را بنویس...": "Write your answer...",
+  "پاسخت را بنویس": "Write your answer",
+  "ذخیره پاسخ": "Save answer",
+  "تحویل داده شده": "Submitted",
+  "یک گزینه را انتخاب کن.": "Choose an option.",
+  "پاسخت را بنویس.": "Enter your answer.",
+  "پاسخت ذخیره شد.": "Your answer has been saved.",
+  "پاسخ هر پرسش را ذخیره کن و در پایان تحویل نهایی را بزن.": "Save each answer, then submit them all at the end.",
+  "پاسخ‌ها قبلاً تحویل داده شده‌اند.": "Your answers have already been submitted.",
+  "هنوز پرسشی برای این چالش ثبت نشده است.": "No questions have been added to this challenge yet.",
+  "پس از تحویل نهایی، دیگر نمی‌توانی پاسخ‌ها را تغییر بدهی. ادامه می‌دهی؟": "After final submission, you cannot change your answers. Continue?",
+  "پاسخ‌ها تحویل داده شدند.": "Your answers have been submitted.",
+  "به چالش پیوستی.": "You joined the challenge.",
+  "ابتدا یک گروه را انتخاب کن.": "Select a team first.",
+  "دریافت چالش‌ها ممکن نشد.": "Could not load challenges.",
+  "ورود به چالش ممکن نشد.": "Could not open the challenge.",
+  "ذخیره پاسخ ممکن نشد.": "Could not save your answer.",
+  "تحویل پاسخ‌ها ممکن نشد.": "Could not submit your answers."
+});
  const reverse=Object.fromEntries(Object.entries(dictionary).map(([fa,en])=>[en,fa]));
  const $=(selector,root=document)=>root.querySelector(selector);
  const clean=value=>String(value||"").replace(/\s+/g," ").trim();
