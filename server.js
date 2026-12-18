@@ -2036,7 +2036,7 @@ app.post("/api/recreation/rooms/:roomId/answer", authenticate, requireGuest, gue
 
 app.post("/api/recreation/rooms/:roomId/leave", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
-  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  if (!/^\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
   let client;
   try {
     client = await pool.connect();
