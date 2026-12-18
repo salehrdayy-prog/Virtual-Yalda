@@ -1055,6 +1055,27 @@
   "ساخت اتاق بازی ممکن نشد.": "Could not create the game room.",
   "دریافت اتاق‌ها ممکن نشد.": "Could not load game rooms."
 });
+ Object.assign(dictionary,{
+  " · سازنده: ":" · Host: ",
+  " · بازیکنان: ":" · Players: ",
+  " · ظرفیت: ":" · Capacity: ",
+  " · رتبه ":" · Rank ",
+  "گزینه درست: ":"Correct answer: ",
+  "فهرست اتاق‌های بازی به‌روز است.":"The game room list is up to date.",
+  "ساخت اتاق ممکن نشد.":"Could not create the room.",
+  "بازکردن اتاق ممکن نشد.":"Could not open the room.",
+  "پاسخ‌های ثبت‌شده: ":"Answers submitted: ",
+  " نفر.":" players.",
+  "منتظر پاسخ بازیکنان هستیم.":"Waiting for the players' answers.",
+  "پاسخت ثبت شده است. منتظر بقیه بازیکنان بمان.":"Your answer has been recorded. Wait for the other players.",
+  "از اتاق خارج می‌شوی؛ مسابقه برای سایر بازیکنان ادامه خواهد داشت. ادامه می‌دهی؟":"You will leave the room; the game will continue for the other players. Continue?",
+  "اتاق بازیِ در انتظار توسط سازنده بسته شد.":"The owner closed the waiting game room.",
+  "از اتاق بازی خارج شدی؛ مسابقه برای سایر بازیکنان ادامه دارد.":"You left the game room; the game continues for the other players.",
+  "توضیحی برای این چالش ثبت نشده است.":"No description has been added for this challenge.",
+  "بازکردن چالش ممکن نشد.":"Could not open the challenge.",
+  "دریافت اطلاعات ممکن نشد.":"Could not retrieve the information.",
+  "نشانی سرور تنظیم نشده است.":"The server address has not been configured."
+ });
  const reverse=Object.fromEntries(Object.entries(dictionary).map(([fa,en])=>[en,fa]));
  const $=(selector,root=document)=>root.querySelector(selector);
  const clean=value=>String(value||"").replace(/\s+/g," ").trim();
