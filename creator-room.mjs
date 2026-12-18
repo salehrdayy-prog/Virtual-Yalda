@@ -19,6 +19,7 @@ let chatSeenIds = new Set();
 let roomChatEnabled = true;
 let stageQueueTimer = null;
 let hostParticipantTimer = null;
+let hostPollTimer = null;
 
 
 async function hostHeartbeat() {
@@ -115,6 +116,54 @@ async function toggleRoomChat(){
 }
 
 
+
+
+async function loadHostPolls(){
+ if(!room)return;
+ try{
+  const response=await fetch(API+"/api/creator/rooms/"+encodeURIComponent(roomId)+"/polls",{headers:{Authorization:"Bearer "+getToken()},cache:"no-store"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success)throw new Error(data.message||"نظرسنجی‌ها دریافت نشدند.");
+  const root=$("hostPollList");root.replaceChildren();
+  if(!data.polls.length){const empty=document.createElement("p");empty.className="live-note";empty.textContent="هنوز نظرسنجی‌ای نساخته‌ای.";root.append(empty);return}
+  data.polls.forEach(poll=>{
+   const card=document.createElement("div");card.className="stage-request-card";
+   const title=document.createElement("strong");title.textContent=poll.question;
+   const state=document.createElement("span");state.className="live-note";state.textContent=poll.status==="open"?"باز · "+poll.voteCount+" رأی":"بسته‌شده · "+poll.voteCount+" رأی";
+   card.append(title,state);
+   const counts=new Map();
+   (poll.votes||[]).forEach(v=>counts.set(Number(v.optionIndex),(counts.get(Number(v.optionIndex))||0)+1));
+   (poll.options||[]).forEach((option,index)=>{const line=document.createElement("p");line.className="live-note";line.textContent=option+" · "+(counts.get(index)||0)+" رأی";card.append(line)});
+   if(poll.status==="open"){
+    const close=document.createElement("button");close.type="button";close.className="secondary";close.textContent="بستن نظرسنجی";close.addEventListener("click",()=>closeHostPoll(poll.id,close));card.append(close);
+   }
+   root.append(card);
+  });
+ }catch(error){$("hostPollStatus").textContent=error.message||"نظرسنجی‌ها دریافت نشدند."}
+}
+async function createHostPoll(event){
+ event.preventDefault();
+ const question=$("hostPollQuestion").value.trim();
+ const options=[...document.querySelectorAll(".host-poll-option")].map(input=>input.value.trim()).filter(Boolean);
+ const button=$("hostPollCreate");button.disabled=true;
+ try{
+  const response=await fetch(API+"/api/creator/rooms/"+encodeURIComponent(roomId)+"/polls",{method:"POST",headers:{Authorization:"Bearer "+getToken(),"Content-Type":"application/json"},body:JSON.stringify({question,options,resultsVisibleToGuests:$("hostPollResultsVisible").checked})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success)throw new Error(data.message||"ساخت نظرسنجی ممکن نشد.");
+  $("hostPollForm").reset();$("hostPollResultsVisible").checked=true;
+  $("hostPollStatus").textContent=data.message||"نظرسنجی منتشر شد.";await loadHostPolls();
+ }catch(error){$("hostPollStatus").textContent=error.message||"ساخت نظرسنجی ممکن نشد."}
+ finally{button.disabled=false}
+}
+async function closeHostPoll(pollId,button){
+ button.disabled=true;
+ try{
+  const response=await fetch(API+"/api/creator/rooms/"+encodeURIComponent(roomId)+"/polls/"+encodeURIComponent(pollId)+"/close",{method:"POST",headers:{Authorization:"Bearer "+getToken(),"Content-Type":"application/json"},body:"{}"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success)throw new Error(data.message||"بستن نظرسنجی ممکن نشد.");
+  $("hostPollStatus").textContent=data.message||"نظرسنجی بسته شد.";await loadHostPolls();
+ }catch(error){$("hostPollStatus").textContent=error.message||"بستن نظرسنجی ممکن نشد.";button.disabled=false}
+}
 
 async function loadHostParticipants(){
  if(!room||roomType!=="video")return;
@@ -405,6 +454,8 @@ async function connect() {
       stageQueueTimer = null;
       clearInterval(hostParticipantTimer);
       hostParticipantTimer = null;
+      clearInterval(hostPollTimer);
+      hostPollTimer = null;
       $("stageRequestPanel").hidden = true;
       $("hostParticipantPanel").hidden = true;
       $("roomChatPanel").hidden = true;
@@ -428,6 +479,9 @@ async function connect() {
 
     updateRoomPresentation();
     startHostHeartbeat();
+    loadHostPolls();
+    clearInterval(hostPollTimer);
+    hostPollTimer=setInterval(loadHostPolls,5000);
     loadStageRequests();
     clearInterval(stageQueueTimer);
     stageQueueTimer = setInterval(loadStageRequests, 5000);
@@ -539,6 +593,8 @@ async function leave() {
     stageQueueTimer = null;
     clearInterval(hostParticipantTimer);
     hostParticipantTimer = null;
+    clearInterval(hostPollTimer);
+    hostPollTimer = null;
     clearInterval(hostHeartbeatTimer);
     hostHeartbeatTimer = null;
     $("stageRequestPanel").hidden = true;
@@ -557,6 +613,7 @@ async function leave() {
   }
 }
 
+$("hostPollForm").addEventListener("submit", createHostPoll);
 $("roomChatForm").addEventListener("submit", sendRoomChat);
 $("chatToggleButton").addEventListener("click", toggleRoomChat);
 $("connectButton").addEventListener("click", connect);
