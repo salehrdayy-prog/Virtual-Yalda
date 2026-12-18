@@ -359,6 +359,51 @@ app.get("/api/admin/audit/recent", authenticate, requireAdminPermission("audit.v
   }
 });
 
+app.get("/api/admin/users/reports", authenticate, requireAdminPermission("users.manage"), async (req, res) => {
+  const status = String(req.query.status || "");
+  if (status && !["pending", "reviewed", "action_taken", "dismissed"].includes(status)) return res.status(400).json({ success: false, message: "وضعیت گزارش معتبر نیست." });
+  try {
+    const result = await pool.query(
+      `SELECT r.id, r.category, r.details, r.status, r.created_at AS "createdAt",
+              reporter.username AS "reporterUsername", reporter.display_name AS "reporterName",
+              target.username AS "reportedUsername", target.display_name AS "reportedName"
+       FROM virtual_yalda.user_reports r
+       JOIN users reporter ON reporter.id = r.reporter_user_id
+       JOIN users target ON target.id = r.reported_user_id
+       WHERE ($1 = '' OR r.status = $1)
+       ORDER BY r.created_at DESC LIMIT 200`,
+      [status]
+    );
+    res.json({ success: true, reports: result.rows });
+  } catch (error) {
+    console.error("User reports list failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت گزارش‌های کاربران ممکن نشد." });
+  }
+});
+app.post("/api/admin/users/reports/:reportId/review", authenticate, requireAdminPermission("users.manage"), async (req, res) => {
+  const reportId = String(req.params.reportId || "");
+  const status = String(req.body && req.body.status || "");
+  if (!/^\\d+$/.test(reportId) || !["reviewed", "action_taken", "dismissed"].includes(status)) return res.status(400).json({ success: false, message: "نتیجه بررسی گزارش معتبر نیست." });
+  try {
+    const result = await pool.query(
+      `UPDATE virtual_yalda.user_reports
+       SET status = $2, reviewed_by_admin_id = $3, reviewed_at = NOW()
+       WHERE id = $1 AND status = 'pending'
+       RETURNING id, status`,
+      [reportId, status, req.admin.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: "گزارش در انتظار بررسی پیدا نشد." });
+    await pool.query(
+      "INSERT INTO admin_audit_logs (actor_admin_id, action_key, target_type, target_id, metadata) VALUES ($1, 'users.report_review', 'user_report', $2, $3::jsonb)",
+      [req.admin.id, reportId, JSON.stringify({ status })]
+    );
+    res.json({ success: true, report: result.rows[0], message: "نتیجه بررسی گزارش ثبت شد." });
+  } catch (error) {
+    console.error("User report review failed:", error.message);
+    res.status(503).json({ success: false, message: "ثبت نتیجه بررسی گزارش ممکن نشد." });
+  }
+});
+
 app.get("/api/admin/advertising/requests", authenticate, requireAdminPermission("ads.review"), async (req, res) => {
   const status = String(req.query.status || "");
   const allowedStatuses = new Set(["pending", "under_review", "approved", "rejected", "closed"]);
@@ -487,8 +532,8 @@ app.post("/api/auth/advertiser/activate", authenticate, bloggerAuthLimit, async 
       await client.query("INSERT INTO user_roles (user_id, role, status) VALUES ($1, 'advertiser', 'active')", [accountId]);
     }
     await client.query(
-      "INSERT INTO advertiser_profiles (user_id, brand_name) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET brand_name = EXCLUDED.brand_name, updated_at = NOW()",
-      [accountId, brandName]
+      "INSERT INTO advertiser_profiles (user_id, brand_name, contact_method, contact_value) VALUES ($1, $2, 'other', $3) ON CONFLICT (user_id) DO UPDATE SET brand_name = EXCLUDED.brand_name, contact_method = EXCLUDED.contact_method, contact_value = EXCLUDED.contact_value, updated_at = NOW()",
+      [accountId, brandName, String(req.body && req.body.contactValue || "").normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F<>]/g, "").trim().slice(0, 500) || "از طریق فرم سایت"]
     );
     await client.query("COMMIT");
     res.json({ success: true, message: "حساب تبلیغ‌کننده به همین حساب کاربری اضافه شد.", brandName });
@@ -579,6 +624,33 @@ app.get("/api/profiles/:username", authenticate, async (req, res) => {
     res.status(503).json({ success: false, message: "دریافت پروفایل ممکن نشد." });
   }
 });
+app.post("/api/profiles/:username/report", authenticate, profileWriteLimit, async (req, res) => {
+  const reporterId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
+  const username = String(req.params.username || "").trim();
+  const category = String(req.body && req.body.category || "").trim();
+  const details = String(req.body && req.body.details || "").normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F<>]/g, "").trim().slice(0, 1000);
+  const allowedCategories = new Set(["harassment", "spam", "impersonation", "inappropriate", "other"]);
+  if (!/^\\d+$/.test(reporterId)) return res.status(403).json({ success: false, message: "برای گزارش کاربر باید وارد حساب شوی." });
+  if (!/^[A-Za-z0-9_@]{5,32}$/.test(username) || !allowedCategories.has(category) || details.length < 5) return res.status(400).json({ success: false, message: "دسته‌بندی و توضیح گزارش را کامل کن." });
+  try {
+    const target = await pool.query("SELECT id FROM users WHERE LOWER(username) = LOWER($1) AND account_status = 'active' LIMIT 1", [username.startsWith("@") ? username : "@" + username]);
+    if (!target.rowCount) return res.status(404).json({ success: false, message: "کاربر موردنظر پیدا نشد." });
+    if (String(target.rows[0].id) === reporterId) return res.status(400).json({ success: false, message: "نمی‌توانی حساب خودت را گزارش کنی." });
+    const inserted = await pool.query(
+      `INSERT INTO virtual_yalda.user_reports (reporter_user_id, reported_user_id, category, details)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT DO NOTHING
+       RETURNING id, status`,
+      [reporterId, target.rows[0].id, category, details]
+    );
+    if (!inserted.rowCount) return res.status(409).json({ success: false, message: "برای این کاربر یک گزارش باز از طرف تو وجود دارد." });
+    res.status(201).json({ success: true, message: "گزارش تو برای بررسی به مدیریت ارسال شد.", report: inserted.rows[0] });
+  } catch (error) {
+    console.error("User report submission failed:", error.message);
+    res.status(503).json({ success: false, message: "ارسال گزارش ممکن نشد. کمی بعد دوباره تلاش کن." });
+  }
+});
+
 app.post("/api/profiles/:username/comments", authenticate, profileWriteLimit, async (req, res) => {
   const authorId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
   const username = String(req.params.username || "").trim();
