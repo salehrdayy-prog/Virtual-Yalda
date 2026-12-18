@@ -123,7 +123,7 @@ async function joinRoom(){
  finally{$("multiJoinButton").disabled=false}
 }
 async function leaveRoom(){
- if(!confirm("با خروج تو، مسابقه برای همه پایان می‌یابد. ادامه می‌دهی؟"))return;
+ if(!confirm("از اتاق خارج می‌شوی؛ مسابقه برای سایر بازیکنان ادامه خواهد داشت. ادامه می‌دهی؟"))return;
  $("multiLeaveButton").disabled=true;
  try{
   const data=await request("/api/recreation/rooms/"+current+"/leave","POST",{});
