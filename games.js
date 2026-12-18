@@ -65,10 +65,10 @@ function start(){stopTimer();roundStartedAt=Date.now();memorySaved=false;if(mode
  round=shuffle(banks[mode][difficulty]).slice(0,mode==="quiz"&&difficulty==="hard"?10:mode==="quiz"?5:mode==="riddle"&&difficulty==="hard"?4:5);drawQuestion()}
 function drawQuestion(){
  if(index>=round.length){finish();return}
- const q=round[index],limit=difficulty==="hard"?15:difficulty==="medium"?22:30;
+ const q=round[index],answers=shuffle(q[1].map((text,answerIndex)=>({text,correct:answerIndex===q[2]}))),correctIndex=answers.findIndex(answer=>answer.correct),limit=difficulty==="hard"?15:difficulty==="medium"?22:30;
  $("gamePanel").innerHTML='<div class="game-meta"><span>مرحله '+(index+1)+' از '+round.length+'</span><span>امتیاز: '+score+'</span><span id="clock">⏱ '+limit+' ثانیه</span></div><h2>'+labels[mode]+' | '+({easy:"آسان",medium:"متوسط",hard:"سخت"}[difficulty])+'</h2><p class="game-question"></p><div class="answer-list"></div><p class="game-feedback" id="feedback"></p>';
  $("gamePanel").querySelector(".game-question").textContent=q[0];const wrap=$("gamePanel").querySelector(".answer-list");
- q[1].forEach((a,i)=>{const b=document.createElement("button");b.className="answer-btn";b.textContent=a;b.onclick=()=>choose(i,b,q[2]);wrap.append(b)});
+ answers.forEach((answer,i)=>{const b=document.createElement("button");b.className="answer-btn";b.textContent=answer.text;b.onclick=()=>choose(i,b,correctIndex);wrap.append(b)});
  timeLeft=limit;timer=setInterval(()=>{timeLeft--;$("clock").textContent="⏱ "+timeLeft+" ثانیه";if(timeLeft<=0){stopTimer();choose(-1,null,q[2],true)}},1000);
 }
 function choose(choice,button,correct,expired=false){if(locked)return;locked=true;stopTimer();const bs=[...$("gamePanel").querySelectorAll(".answer-btn")];bs.forEach((b,i)=>{b.disabled=true;if(i===correct)b.classList.add("correct")});
