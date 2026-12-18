@@ -3,6 +3,11 @@
 const TOKEN="virtual_yalda_token",USER="virtual_yalda_user";
 const API=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\/+$/,"");
 const $=id=>document.getElementById(id);
+const PRESENCE_KEY="virtual_yalda_presence_id";
+let presenceTimer=null;
+function getPresenceId(){let id=localStorage.getItem(PRESENCE_KEY);if(!id){id=crypto.randomUUID();localStorage.setItem(PRESENCE_KEY,id)}return id}
+async function sendPresenceHeartbeat(){try{const response=await fetch(API+"/api/presence/heartbeat",{method:"POST",headers:{Authorization:"Bearer "+getToken(),"Content-Type":"application/json"},body:JSON.stringify({visitorId:getPresenceId()})});const data=await response.json().catch(()=>({}));if(response.ok&&data.success&&$("creatorPresenceCount"))$("creatorPresenceCount").textContent=new Intl.NumberFormat("fa-IR").format(data.count)}catch{/* Dashboard remains usable when presence is unavailable. */}}
+function startPresence(){sendPresenceHeartbeat();clearInterval(presenceTimer);presenceTimer=setInterval(sendPresenceHeartbeat,30000);window.addEventListener("pagehide",()=>clearInterval(presenceTimer),{once:true})}
 let busy=false;
 function getToken(){return localStorage.getItem(TOKEN)||""}
 function exit(){localStorage.removeItem(TOKEN);localStorage.removeItem(USER);location.replace("index.html")}
@@ -89,5 +94,5 @@ async function removeAssistant(){
 async function endRoom(id,button){if(!confirm("از پایان‌دادن به این اتاق مطمئنی؟"))return;button.disabled=true;try{const data=await api("/api/creator/rooms/"+encodeURIComponent(id)+"/end",{method:"POST",body:"{}"});$("roomStatus").textContent=data.message;await loadRooms()}catch(error){$("roomStatus").textContent=error.message;button.disabled=false}}
 async function createRoom(event){event.preventDefault();if(busy)return;busy=true;$("createRoom").disabled=true;$("createRoom").textContent="در حال ساخت...";
 try{const payload={roomType:$("roomType").value,title:$("roomTitle").value.trim(),description:$("roomDescription").value.trim(),capacity:Number($("roomCapacity").value)};const data=await api("/api/creator/rooms",{method:"POST",body:JSON.stringify(payload)});$("roomStatus").textContent=data.message;$("roomForm").reset();$("roomCapacity").value="10";await loadRooms()}catch(error){$("roomStatus").textContent=error.message}finally{busy=false;$("createRoom").disabled=false;$("createRoom").textContent="ساخت اتاق"}}
-document.addEventListener("DOMContentLoaded",async()=>{$("creatorLogout").addEventListener("click",exit);$("roomForm").addEventListener("submit",createRoom);$("assistantForm").addEventListener("submit",saveAssistant);$("removeAssistant").addEventListener("click",removeAssistant);$("assistantRoom").addEventListener("change",()=>loadAssistant($("assistantRoom").value));if(!getToken()){exit();return}if(!API){$("roomStatus").textContent="نشانی سرور تنظیم نشده است.";return}try{const me=await api("/api/me");if(me.user.role!=="blogger"){exit();return}$("creatorName").textContent=me.user.displayName;await loadRooms()}catch(error){$("roomStatus").textContent=error.message}});
+document.addEventListener("DOMContentLoaded",async()=>{$("creatorLogout").addEventListener("click",exit);$("roomForm").addEventListener("submit",createRoom);$("assistantForm").addEventListener("submit",saveAssistant);$("removeAssistant").addEventListener("click",removeAssistant);$("assistantRoom").addEventListener("change",()=>loadAssistant($("assistantRoom").value));if(!getToken()){exit();return}if(!API){$("roomStatus").textContent="نشانی سرور تنظیم نشده است.";return}try{const me=await api("/api/me");if(me.user.role!=="blogger"){exit();return}$("creatorName").textContent=me.user.displayName;startPresence();await loadRooms()}catch(error){$("roomStatus").textContent=error.message}});
 })();
