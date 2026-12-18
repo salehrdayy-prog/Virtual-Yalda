@@ -851,6 +851,16 @@
   "پیگیری گزارش‌های من": "Track my reports",
   "چالش‌های برگزارکنندگان": "Host challenges"
 });
+ Object.assign(dictionary,{
+  "فال حافظ": "Hafez fortune",
+  "فال شب یلدا": "Yalda night fortune",
+  "یک فال نمادین برای شب یلدا": "A symbolic fortune for Yalda night",
+  "گرفتن فال تازه": "Get another fortune",
+  "برداشت کوتاه و نمادین برای سرگرمی و تأمل؛ تصمیم‌های مهم را بر پایه فال نگیر.": "A short symbolic reading for reflection and fun. Do not base important decisions on a fortune.",
+  "فال حافظ امتیاز و رتبه‌بندی ندارد.": "Hafez fortune readings do not have scores or rankings.",
+  "داستان‌سازی گروهی": "Collaborative story",
+  "چالش‌های برگزارکنندگان": "Host challenges"
+});
  const reverse=Object.fromEntries(Object.entries(dictionary).map(([fa,en])=>[en,fa]));
  const $=(selector,root=document)=>root.querySelector(selector);
  const clean=value=>String(value||"").replace(/\s+/g," ").trim();
