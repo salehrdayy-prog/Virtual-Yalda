@@ -106,11 +106,41 @@ async function saveGameResult(finalScore){
   if(!response.ok||!data.success)throw new Error(data.message||"ذخیره آنلاین رکورد ممکن نشد.");
   const status=document.getElementById("gameSaveStatus");
   if(status)status.textContent="رکوردت در حساب کاربری ذخیره شد.";
-  loadLeaderboard();
+  loadLeaderboard();loadMyRecords();
  }catch(error){
   const status=document.getElementById("gameSaveStatus");
   if(status)status.textContent=error.message||"ذخیره آنلاین رکورد ممکن نشد.";
  }
+}
+async function loadMyRecords(){
+ const summaryPanel=document.getElementById("myGameSummary"),recentPanel=document.getElementById("myGameRecent");
+ if(!summaryPanel||!recentPanel)return;
+ const api=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\\/+$/,"");
+ const token=localStorage.getItem("virtual_yalda_token")||"";
+ if(!api||!token){summaryPanel.textContent="برای دیدن رکوردها وارد حساب شو.";recentPanel.replaceChildren();return}
+ try{
+  const response=await fetch(api+"/api/games/my-results",{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success)throw new Error(data.message||"دریافت رکوردهای تو ممکن نشد.");
+  summaryPanel.replaceChildren();recentPanel.replaceChildren();
+  const gameNames={quiz:"مسابقه اطلاعات",riddle:"چیستان",memory:"بازی حافظه",word:"کلمه‌سازی",truth:"درست یا نادرست",sequence:"الگویابی"};
+  const levels={easy:"آسان",medium:"متوسط",hard:"سخت"};
+  if(!data.summary.length){summaryPanel.textContent="هنوز رکوردی ثبت نکرده‌ای.";recentPanel.textContent="بازی کن تا نتیجه‌هایت اینجا نمایش داده شوند.";return}
+  data.summary.forEach(item=>{
+   const row=document.createElement("div");row.className="leaderboard-row";
+   const name=document.createElement("span");name.textContent=(gameNames[item.gameKey]||item.gameKey)+" · "+(levels[item.difficulty]||item.difficulty);
+   const best=document.createElement("b");best.textContent=Number(item.bestScore)+" امتیاز";
+   const count=document.createElement("small");count.textContent=Number(item.gamesPlayed)+" بار";
+   row.append(name,best,count);summaryPanel.append(row);
+  });
+  (data.recent||[]).slice(0,10).forEach(item=>{
+   const row=document.createElement("div");row.className="leaderboard-row";
+   const name=document.createElement("span");name.textContent=(gameNames[item.gameKey]||item.gameKey)+" · "+(levels[item.difficulty]||item.difficulty);
+   const score=document.createElement("b");score.textContent=Number(item.score)+" امتیاز";
+   const date=document.createElement("small");date.textContent=new Date(item.completedAt).toLocaleDateString("fa-IR");
+   row.append(name,score,date);recentPanel.append(row);
+  });
+ }catch(error){summaryPanel.textContent=error.message||"رکوردها در دسترس نیستند.";recentPanel.replaceChildren()}
 }
 async function loadLeaderboard(){
  const panel=document.getElementById("leaderboardList");
@@ -143,5 +173,5 @@ async function shareGameResult(finalScore){
  }catch(error){if(error.name!=="AbortError"){const status=document.getElementById("gameSaveStatus");if(status)status.textContent="اشتراک‌گذاری انجام نشد."}}
 }
 
-document.addEventListener("DOMContentLoaded",()=>{document.querySelectorAll(".game-tab").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.game)));document.querySelectorAll(".difficulty-btn").forEach(b=>b.addEventListener("click",()=>{difficulty=b.dataset.difficulty;showTabs();start();loadLeaderboard()}));showTabs();start();loadLeaderboard()});
+document.addEventListener("DOMContentLoaded",()=>{document.querySelectorAll(".game-tab").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.game)));document.querySelectorAll(".difficulty-btn").forEach(b=>b.addEventListener("click",()=>{difficulty=b.dataset.difficulty;showTabs();start();loadLeaderboard()}));showTabs();start();loadLeaderboard();loadMyRecords()});
 })();
