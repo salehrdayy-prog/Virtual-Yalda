@@ -1797,7 +1797,7 @@ app.get("/api/recreation/rooms", authenticate, requireGuest, guestRoomLimit, asy
 
 app.post("/api/recreation/rooms", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   const gameKey = String(req.body && req.body.gameKey || "");
-  const title = String(req.body && req.body.title || "").normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F<>]/g, "").trim().slice(0, 120);
+  const title = String(req.body && req.body.title || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F<>]/g, "").trim().slice(0, 120);
   const difficulty = String(req.body && req.body.difficulty || "medium");
   const maxPlayers = Number(req.body && req.body.maxPlayers);
   if (!["trivia_duel","group_quiz"].includes(gameKey) || title.length < 3 || !["easy","medium","hard"].includes(difficulty) || !Number.isInteger(maxPlayers)) {
@@ -1839,7 +1839,7 @@ app.post("/api/recreation/rooms", authenticate, requireGuest, guestRoomLimit, as
 
 app.post("/api/recreation/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
-  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  if (!/^\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
   let client;
   try {
     client = await pool.connect();
@@ -1872,7 +1872,7 @@ app.post("/api/recreation/rooms/:roomId/join", authenticate, requireGuest, guest
 
 app.post("/api/recreation/rooms/:roomId/start", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
-  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  if (!/^\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
   let client;
   try {
     client = await pool.connect();
@@ -1909,7 +1909,7 @@ app.post("/api/recreation/rooms/:roomId/start", authenticate, requireGuest, gues
 
 app.get("/api/recreation/rooms/:roomId", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
-  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  if (!/^\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
   try {
     const room = await pool.query(
       `SELECT r.id, r.title, r.mode, r.difficulty, r.status, r.max_players AS "maxPlayers",
@@ -1958,7 +1958,7 @@ app.get("/api/recreation/rooms/:roomId", authenticate, requireGuest, guestRoomLi
 app.post("/api/recreation/rooms/:roomId/answer", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
   const selectedIndex = Number(req.body && req.body.selectedIndex);
-  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId)) || !Number.isInteger(selectedIndex) || selectedIndex < 0 || selectedIndex > 3) {
+  if (!/^\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId)) || !Number.isInteger(selectedIndex) || selectedIndex < 0 || selectedIndex > 3) {
     return res.status(400).json({ success: false, message: "پاسخ یا شناسه اتاق معتبر نیست." });
   }
   let client;
