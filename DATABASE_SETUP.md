@@ -74,6 +74,7 @@ If GitHub Pages hosts the frontend separately from the API, set `window.VIRTUAL_
 - Public profiles, privacy controls, comments, reactions, favorites, and user reports.
 - Notification list, read/unread state, and notification preferences.
 - Mini-game score submission and online leaderboards.
+- Collaborative story rooms: create a story, join a public story, add turn-based contributions, and close a story you own.
 - Published individual/team challenges: browse, join, save answers, and submit final answers. Challenge creation and publishing are handled by the blogger workflow and must exist before guests can see a challenge.
 
 ## Verification
