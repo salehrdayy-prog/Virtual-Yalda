@@ -1009,12 +1009,11 @@ app.post("/api/creator/rooms/:roomId/livekit-token", authenticate, requireBlogge
     access.addGrant({
       roomJoin: true,
       room: roomName,
-      canPublish: microphoneAllowed || cameraAllowed,
+      canPublish: true,
       canSubscribe: true,
-      canPublishSources: [
-        ...(microphoneAllowed ? [TrackSource.MICROPHONE] : []),
-        ...(cameraAllowed ? [TrackSource.CAMERA] : [])
-      ],
+      canPublishSources: room.room_type === "audio"
+        ? [TrackSource.MICROPHONE]
+        : [TrackSource.MICROPHONE, TrackSource.CAMERA],
       canPublishData: true
     });
     const token = await access.toJwt();
@@ -1022,7 +1021,7 @@ app.post("/api/creator/rooms/:roomId/livekit-token", authenticate, requireBlogge
       success: true,
       serverUrl: liveKitUrl,
       token,
-      room: { id: room.id, title: room.title, roomType: room.room_type, capacity: room.capacity, microphoneAllowed, cameraAllowed }
+      room: { id: room.id, title: room.title, roomType: room.room_type, capacity: room.capacity }
     });
   } catch (error) {
     console.error("LiveKit host token failed:", error.message);
