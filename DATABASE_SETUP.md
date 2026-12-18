@@ -37,12 +37,13 @@ The repository's schema is built by numbered SQL migrations. On a new PostgreSQL
 31. `030_user_reports.sql`
 32. `031_guest_chat_account_links.sql`
 33. `032_challenge_participants.sql`
+34. `033_recreation_quiz_catalog.sql`
 
 The compatibility migration `009a` is deliberately executed after `004_files.sql` and before `009_chat_profiles.sql). All references to `users(id)` use BIGINT.
 
 ### Existing Neon database
 
-Do not rerun every migration against a database that is already in use. First determine the latest migration that has already been applied successfully. Apply only the missing migrations, in order. For the guest-panel work in this update, migrations `031_guest_chat_account_links.sql` and `032_challenge_participants.sql` are new; they depend on migrations 001, 008, and 020. Migration 031 links new public-chat messages to registered profiles. Migration 032 stores guest participation in individual and team challenges.
+Do not rerun every migration against a database that is already in use. First determine the latest migration that has already been applied successfully. Apply only the missing migrations, in order. For the guest-panel work in this update, migrations `031_guest_chat_account_links.sql` and `032_challenge_participants.sql` are new; they depend on migrations 001, 008, and 020. Migration 031 links new public-chat messages to registered profiles. Migration 032 stores guest participation in individual and team challenges. Migration 033 seeds the safe two-player trivia duel and group quiz modes into the multiplayer game catalog.
 
 Take a verified database backup before applying schema changes. Never paste database passwords, JWT secrets, or LiveKit credentials into chat or frontend files.
 
@@ -76,6 +77,7 @@ If GitHub Pages hosts the frontend separately from the API, set `window.VIRTUAL_
 - Mini-game score submission, personal bests/recent history, and online leaderboards.
 - Hafez fortune activity with short public-domain verses and a non-scored reflective reading.
 - Collaborative story rooms: create a story, join a public story, add turn-based contributions, and close a story you own.
+- Multiplayer trivia rooms: create a two-player duel or a 3–30 player group quiz, join a waiting room, submit answers, and see server-calculated scores.
 - Published individual/team challenges: browse, join, save answers, and submit final answers. Challenge creation and publishing are handled by the blogger workflow and must exist before guests can see a challenge.
 
 ## Verification
