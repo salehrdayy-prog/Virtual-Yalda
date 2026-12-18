@@ -27,7 +27,7 @@ async function loadRooms(){
    const desc=document.createElement("p");desc.className="recreation-muted";desc.textContent=room.gameTitle+" · میزبان: "+room.ownerDisplayName;
    const meta=document.createElement("div");meta.className="recreation-meta";
    [room.status==="in_progress"?"در حال بازی":room.status==="completed"?"پایان‌یافته":"در انتظار بازیکن",difficulty(room.difficulty),room.playerCount+" / "+room.maxPlayers+" نفر"].forEach(x=>meta.append(makeMeta(x)));
-   const button=document.createElement("button");button.type="button";button.className="recreation-button primary";button.textContent=room.isJoined?"ورود به اتاق":room.status==="waiting"?"پیوستن":"مشاهده نتیجه";button.disabled=room.status==="completed"&&!room.isJoined;
+   const button=document.createElement("button");button.type="button";button.className="recreation-button primary";button.textContent=room.isJoined?"ورود به اتاق":room.status==="waiting"?"پیوستن":"مشاهده نتیجه";button.disabled=(room.status==="completed"&&!room.isJoined)||(room.status==="in_progress"&&!room.isJoined);
    button.addEventListener("click",()=>enterRoom(room.id,room.isJoined));
    card.append(title,desc,meta,button);list.append(card);
   });
