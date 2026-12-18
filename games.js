@@ -115,7 +115,7 @@ async function saveGameResult(finalScore){
 async function loadMyRecords(){
  const summaryPanel=document.getElementById("myGameSummary"),recentPanel=document.getElementById("myGameRecent");
  if(!summaryPanel||!recentPanel)return;
- const api=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\\/+$/,"");
+ const api=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\/+$/,"");
  const token=localStorage.getItem("virtual_yalda_token")||"";
  if(!api||!token){summaryPanel.textContent="برای دیدن رکوردها وارد حساب شو.";recentPanel.replaceChildren();return}
  try{
