@@ -2302,7 +2302,7 @@ app.post("/api/games/results", authenticate, gameResultLimit, async (req, res) =
 });
 app.get("/api/games/my-results", authenticate, gameResultLimit, async (req, res) => {
   const userId = String(req.user && req.user.accountId || "");
-  if (!/^\\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای دیدن رکوردها باید با حساب ثبت‌نام‌شده وارد شوی." });
+  if (!/^\d+$/.test(userId)) return res.status(403).json({ success: false, message: "برای دیدن رکوردها باید با حساب ثبت‌نام‌شده وارد شوی." });
   try {
     const [recent, summary] = await Promise.all([
       pool.query(
