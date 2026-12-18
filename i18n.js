@@ -861,6 +861,18 @@
   "داستان‌سازی گروهی": "Collaborative story",
   "چالش‌های برگزارکنندگان": "Host challenges"
 });
+ Object.assign(dictionary,{
+  "رکوردهای من": "My records",
+  "بازی‌های اخیر": "Recent games",
+  "در حال دریافت رکوردهای تو...": "Loading your records...",
+  "برای دیدن رکوردها وارد حساب شو.": "Sign in to view your records.",
+  "هنوز رکوردی ثبت نکرده‌ای.": "You have not recorded any scores yet.",
+  "بازی کن تا نتیجه‌هایت اینجا نمایش داده شوند.": "Play a game and your results will appear here.",
+  "امتیاز": "Score",
+  "بار": "plays",
+  "فال حافظ": "Hafez fortune",
+  "برداشت کوتاه و نمادین برای سرگرمی و تأمل؛ تصمیم‌های مهم را بر پایه فال نگیر.": "A short symbolic reading for reflection and fun. Do not base important decisions on a fortune."
+});
  const reverse=Object.fromEntries(Object.entries(dictionary).map(([fa,en])=>[en,fa]));
  const $=(selector,root=document)=>root.querySelector(selector);
  const clean=value=>String(value||"").replace(/\s+/g," ").trim();
