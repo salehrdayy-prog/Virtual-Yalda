@@ -1441,7 +1441,7 @@ app.post("/api/challenges/:challengeId/answers", authenticate, requireGuest, gue
     );
     if (!participant.rowCount || participant.rows[0].status !== "joined") return res.status(403).json({ success: false, message: "امکان ثبت پاسخ برای این چالش وجود ندارد." });
     const challenge = await pool.query(
-      "SELECT id FROM challenges WHERE id = $1 AND status = 'active' AND (starts_at IS NULL OR starts_at <= NOW()) AND (ends_at IS NULL OR ends_at > NOW()) LIMIT 1",
+      "SELECT id FROM challenges WHERE id = $1 AND status IN ('published','active') AND (starts_at IS NULL OR starts_at <= NOW()) AND (ends_at IS NULL OR ends_at > NOW()) LIMIT 1",
       [challengeId]
     );
     if (!challenge.rowCount) return res.status(409).json({ success: false, message: "زمان پاسخ‌گویی به این چالش فعال نیست." });
@@ -1484,7 +1484,7 @@ app.post("/api/challenges/:challengeId/submit", authenticate, requireGuest, gues
        SET status = 'submitted', submitted_at = COALESCE(submitted_at, NOW())
        FROM challenges c
        WHERE p.challenge_id = c.id AND p.challenge_id = $1 AND p.user_id = $2
-         AND p.status = 'joined' AND c.status = 'active'
+         AND p.status = 'joined' AND c.status IN ('published','active')
          AND (c.ends_at IS NULL OR c.ends_at > NOW())
        RETURNING p.id`,
       [challengeId, req.user.accountId]
