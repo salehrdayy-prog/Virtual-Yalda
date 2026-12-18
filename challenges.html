@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#100b12">
+<title>چالش‌ها | شب یلدای مجازی</title>
+<link rel="stylesheet" href="style.css?v=20261218-guestpanel1">
+<script defer src="config.js?v=20261217-roomchat1"></script>
+<script defer src="challenges.js?v=20261218-guest1"></script>
+<script defer src="presence.js?v=20261218-presence2"></script>
+<script defer src="i18n.js?v=20261218-guestpanel2"></script>
+<style>
+.challenge-page{width:min(980px,calc(100% - 24px));margin:24px auto 55px}
+.challenge-heading,.challenge-card,.challenge-detail,.challenge-question{border:1px solid #c69a6855;border-radius:17px;background:linear-gradient(145deg,#281923,#171018);padding:17px}
+.challenge-heading h1{margin:5px 0 8px;font-size:25px}.challenge-heading p,.challenge-card p{color:#cbbac5;font-size:12px;line-height:2}
+.challenge-list{display:grid;gap:12px;margin-top:14px}.challenge-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.challenge-card h2{font-size:16px;margin:0}.challenge-meta{display:flex;flex-wrap:wrap;gap:7px;margin:9px 0}.challenge-meta span,.challenge-pill{padding:5px 9px;border:1px solid #765367;border-radius:30px;color:#e5bd75;font-size:10px}
+.challenge-card-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.challenge-card select,.challenge-question textarea{width:100%;border:1px solid #765367;border-radius:10px;background:#120d14;color:#fff;padding:10px;font:inherit}
+.challenge-card select{max-width:260px}
+.challenge-button{min-height:40px;padding:8px 14px;border:1.5px solid #c69a68;border-radius:10px;background:#34202e;color:#f5eaf0;font:inherit;font-size:12px;cursor:pointer}
+.challenge-button.primary{background:#a52e4b;border-color:#e5bd75}.challenge-button:disabled{opacity:.55;cursor:not-allowed}
+.challenge-status{min-height:24px;color:#e5bd75;font-size:12px;margin:12px 0}
+.challenge-detail{margin-top:18px}.challenge-detail-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.challenge-detail h2{font-size:20px;margin:0}
+.challenge-question{margin-top:12px;padding:14px;background:#1a121b}.challenge-question h3{font-size:14px;line-height:2;margin:0 0 12px}.challenge-options{display:grid;gap:8px}.challenge-option{display:flex;align-items:center;gap:9px;padding:10px;border:1px solid #765367;border-radius:10px;background:#211521;font-size:12px}.challenge-option input{accent-color:#e5bd75}
+.challenge-question textarea{min-height:90px;resize:vertical}.challenge-question .challenge-button{margin-top:10px}
+.challenge-submit{margin-top:15px;display:flex;gap:10px;flex-wrap:wrap}
+@media(max-width:600px){.challenge-page{width:calc(100% - 18px);margin:14px auto 38px}.challenge-heading,.challenge-card,.challenge-detail{padding:13px}.challenge-card-head{display:block}}
+</style>
+</head>
+<body>
+<header class="site-header dashboard-header"><a class="brand" href="dashboard.html"><span class="brand-mark">❋</span><span>شب یلدای مجازی</span></a><a class="chat-back" href="dashboard.html">بازگشت به پنل مهمان</a></header>
+<main class="challenge-page">
+<section class="challenge-heading"><span class="section-kicker">ویژه مهمان‌ها</span><h1>چالش‌های فعال</h1><p>چالش‌های منتشرشده را ببین، در چالش انفرادی یا گروهی شرکت کن و پاسخ‌هایت را ثبت و تحویل بده.</p></section>
+<p id="challengeStatus" class="challenge-status" role="status" aria-live="polite">در حال دریافت چالش‌ها...</p>
+<section id="challengeList" class="challenge-list"></section>
+<section id="challengeDetail" class="challenge-detail" hidden>
+<div class="challenge-detail-head"><h2 id="challengeDetailTitle"></h2><button class="challenge-button" id="closeChallenge" type="button">بازگشت به فهرست</button></div>
+<p id="challengeDetailDescription"></p>
+<div id="challengeQuestions"></div>
+<div class="challenge-submit"><button class="challenge-button primary" id="submitChallenge" type="button">تحویل نهایی پاسخ‌ها</button></div>
+<p id="challengeDetailStatus" class="challenge-status" role="status" aria-live="polite"></p>
+</section>
+</main>
+</body>
+</html>
