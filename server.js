@@ -436,18 +436,30 @@ const presenceRateLimit = rateLimit({ windowMs: 60 * 1000, limit: 90, standardHe
 app.post("/api/presence/heartbeat", presenceRateLimit, async (req, res) => {
   const visitorId = String(req.body && req.body.visitorId || "");
   if (!/^[a-f0-9-]{36}$/i.test(visitorId)) return res.status(400).json({ success: false, message: "شناسه حضور نامعتبر است." });
+  let accountId = null;
+  const authHeader = String(req.headers.authorization || "");
+  const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  if (bearerToken) {
+    try {
+      const user = jwt.verify(bearerToken, JWT_SECRET, { issuer: "virtual-yalda", audience: "virtual-yalda-users" });
+      const candidate = user.role === "blogger" ? user.sub : user.role === "guest" ? user.accountId : null;
+      if (/^\\d+$/.test(String(candidate || ""))) accountId = String(candidate);
+    } catch {
+      accountId = null;
+    }
+  }
   try {
+    await pool.query(
+      `INSERT INTO virtual_yalda.presence_sessions (visitor_id, account_id, last_seen)
+       VALUES ($1, $2, NOW())
+       ON CONFLICT (visitor_id) DO UPDATE
+       SET account_id = EXCLUDED.account_id, last_seen = NOW()`,
+      [visitorId, accountId]
+    );
     const result = await pool.query(
-      `WITH heartbeat AS (
-         INSERT INTO virtual_yalda.presence_sessions (visitor_id, last_seen)
-         VALUES ($1, NOW())
-         ON CONFLICT (visitor_id) DO UPDATE SET last_seen = NOW()
-         RETURNING visitor_id
-       )
-       SELECT COUNT(*)::int AS count
+      `SELECT COUNT(DISTINCT account_id)::int AS count
        FROM virtual_yalda.presence_sessions
-       WHERE last_seen > NOW() - INTERVAL '90 seconds'`,
-      [visitorId]
+       WHERE account_id IS NOT NULL AND last_seen > NOW() - INTERVAL '90 seconds'`
     );
     res.json({ success: true, count: result.rows[0].count });
   } catch (error) {
