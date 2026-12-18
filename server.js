@@ -1127,12 +1127,12 @@ app.post("/api/assistant/rooms/:roomId/participants/:accountId/mute", authentica
   try {
     const access = await pool.query("SELECT r.room_type, a.can_mute_guests, a.can_manage_during_host_absence FROM creator_live_rooms r JOIN creator_live_room_assistants a ON a.room_id = r.id WHERE r.id = $1 AND a.assistant_user_id = $2 AND r.status = 'live' AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW()) AND (r.host_return_deadline IS NULL OR a.can_manage_during_host_absence = TRUE) LIMIT 1", [roomId, req.user.accountId]);
     if (!access.rowCount || !access.rows[0].can_mute_guests) return res.status(403).json({ success: false, message: "اجازه محدودکردن میکروفون مهمان‌ها برایت فعال نیست." });
-    const sessions = await pool.query("SELECT guest_id FROM creator_live_guest_participants WHERE room_id = $1 AND account_id = $2 AND left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds'", [roomId, targetId]);
+    const sessions = await pool.query("SELECT gp.guest_id, COALESCE(rp.camera_allowed, FALSE) AS camera_allowed FROM creator_live_guest_participants gp LEFT JOIN creator_live_room_participants rp ON rp.room_id = gp.room_id AND rp.user_id = gp.account_id WHERE gp.room_id = $1 AND gp.account_id = $2 AND gp.left_at IS NULL AND gp.last_seen_at > NOW() - INTERVAL '60 seconds'", [roomId, targetId]);
     if (!sessions.rowCount) return res.status(404).json({ success: false, message: "مهمان در حال حاضر در اتاق نیست." });
     const { RoomServiceClient, TrackSource } = await import("livekit-server-sdk");
     const service = new RoomServiceClient(liveKitHttpUrl(), String(process.env.LIVEKIT_API_KEY), String(process.env.LIVEKIT_API_SECRET));
-    const sources = access.rows[0].room_type === "audio" ? [] : [TrackSource.CAMERA];
     for (const session of sessions.rows) {
+      const sources = access.rows[0].room_type !== "audio" && session.camera_allowed ? [TrackSource.CAMERA] : [];
       await service.updateParticipant("vy_" + roomId.replace(/-/g, ""), "guest_" + session.guest_id, { permission: { canPublish: sources.length > 0, canSubscribe: true, canPublishData: true, canPublishSources: sources } });
     }
     await pool.query("UPDATE creator_live_room_participants SET microphone_allowed = FALSE, microphone_enabled = FALSE, stage_status = 'audience' WHERE room_id = $1 AND user_id = $2", [roomId, targetId]);
@@ -1151,12 +1151,15 @@ app.post("/api/assistant/rooms/:roomId/participants/:accountId/invite", authenti
   try {
     const access = await pool.query("SELECT r.room_type, a.can_invite_to_stage FROM creator_live_rooms r JOIN creator_live_room_assistants a ON a.room_id = r.id WHERE r.id = $1 AND a.assistant_user_id = $2 AND r.status = 'live' AND (r.host_return_deadline IS NULL OR r.host_return_deadline > NOW()) AND (r.host_return_deadline IS NULL OR a.can_manage_during_host_absence = TRUE) LIMIT 1", [roomId, req.user.accountId]);
     if (!access.rowCount || !access.rows[0].can_invite_to_stage) return res.status(403).json({ success: false, message: "اجازه دعوت مهمان به جایگاه صحبت برایت فعال نیست." });
-    const sessions = await pool.query("SELECT guest_id FROM creator_live_guest_participants WHERE room_id = $1 AND account_id = $2 AND left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds'", [roomId, targetId]);
+    const sessions = await pool.query("SELECT gp.guest_id, COALESCE(rp.camera_allowed, FALSE) AS camera_allowed FROM creator_live_guest_participants gp LEFT JOIN creator_live_room_participants rp ON rp.room_id = gp.room_id AND rp.user_id = gp.account_id WHERE gp.room_id = $1 AND gp.account_id = $2 AND gp.left_at IS NULL AND gp.last_seen_at > NOW() - INTERVAL '60 seconds'", [roomId, targetId]);
     if (!sessions.rowCount) return res.status(404).json({ success: false, message: "مهمان در حال حاضر در اتاق نیست." });
     const { RoomServiceClient, TrackSource } = await import("livekit-server-sdk");
     const service = new RoomServiceClient(liveKitHttpUrl(), String(process.env.LIVEKIT_API_KEY), String(process.env.LIVEKIT_API_SECRET));
-    const sources = access.rows[0].room_type === "audio" ? [TrackSource.MICROPHONE] : [TrackSource.MICROPHONE, TrackSource.CAMERA];
     for (const session of sessions.rows) {
+      const sources = [
+        TrackSource.MICROPHONE,
+        ...(access.rows[0].room_type !== "audio" && session.camera_allowed ? [TrackSource.CAMERA] : [])
+      ]; {
       await service.updateParticipant("vy_" + roomId.replace(/-/g, ""), "guest_" + session.guest_id, { permission: { canPublish: true, canSubscribe: true, canPublishData: true, canPublishSources: sources } });
     }
     await pool.query("UPDATE creator_live_room_participants SET microphone_allowed = TRUE, stage_status = 'invited' WHERE room_id = $1 AND user_id = $2", [roomId, targetId]);
@@ -1386,13 +1389,16 @@ app.post("/api/creator/rooms/:roomId/stage-requests/:requestId/decision", authen
     if (!isOwner && !isAssistant) return res.status(403).json({ success: false, message: "اجازه مدیریت درخواست‌های صحبت را نداری." });
     const request = await pool.query("UPDATE creator_live_stage_requests SET status = $3, handled_at = NOW(), handled_by = $4 WHERE id = $1 AND room_id = $2 AND status = 'pending' RETURNING user_id", [requestId, roomId, decision, req.user.role === "blogger" ? req.user.sub : req.user.accountId]);
     if (!request.rowCount) return res.status(404).json({ success: false, message: "درخواست در انتظار بررسی پیدا نشد." });
-    const guest = await pool.query("SELECT guest_id FROM creator_live_guest_participants WHERE room_id = $1 AND account_id = $2 AND left_at IS NULL AND last_seen_at > NOW() - INTERVAL '60 seconds' ORDER BY last_seen_at DESC", [roomId, request.rows[0].user_id]);
+    const guest = await pool.query("SELECT gp.guest_id, COALESCE(rp.camera_allowed, FALSE) AS camera_allowed FROM creator_live_guest_participants gp LEFT JOIN creator_live_room_participants rp ON rp.room_id = gp.room_id AND rp.user_id = gp.account_id WHERE gp.room_id = $1 AND gp.account_id = $2 AND gp.left_at IS NULL AND gp.last_seen_at > NOW() - INTERVAL '60 seconds' ORDER BY gp.last_seen_at DESC", [roomId, request.rows[0].user_id]);
     if (decision === "accepted") {
       await pool.query("UPDATE creator_live_room_participants SET stage_status = 'invited', microphone_allowed = TRUE WHERE room_id = $1 AND user_id = $2", [roomId, request.rows[0].user_id]);
       if (guest.rowCount) {
         const { RoomServiceClient, TrackSource } = await import("livekit-server-sdk");
         const service = new RoomServiceClient(liveKitHttpUrl(), String(process.env.LIVEKIT_API_KEY), String(process.env.LIVEKIT_API_SECRET));
-        const sources = room.rows[0].room_type === "audio" ? [TrackSource.MICROPHONE] : [TrackSource.MICROPHONE, TrackSource.CAMERA];
+        const sources = [
+          TrackSource.MICROPHONE,
+          ...(room.rows[0].room_type !== "audio" && guest.rows[0].camera_allowed ? [TrackSource.CAMERA] : [])
+        ];
         for (const session of guest.rows) {
           await service.updateParticipant("vy_" + roomId.replace(/-/g, ""), "guest_" + session.guest_id, { permission: { canPublish: true, canSubscribe: true, canPublishData: true, canPublishSources: sources } }).catch(error => {
             console.warn("Could not update guest speaker permission:", error.message);
