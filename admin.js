@@ -78,6 +78,38 @@ async function loadRoomEvents(roomId,container){
   const old=container.querySelector(".room-events");if(old)old.remove();box.className="room-events";container.append(box);
  }catch(error){status(error.message||"گزارش رویدادها دریافت نشد.")}
 }
+async function loadUserReports(){
+ const list=$("adminUserReportsList");if(!list)return;list.replaceChildren();
+ try{
+  const filter=$("userReportStatusFilter").value;
+  const data=await request("/api/admin/users/reports"+(filter?"?status="+encodeURIComponent(filter):""));
+  if(!data.reports.length){const p=document.createElement("p");p.textContent="گزارشی برای نمایش وجود ندارد.";list.append(p)}
+  data.reports.forEach(item=>{
+   const card=document.createElement("article");card.className="admin-request";
+   const title=document.createElement("h2");title.textContent="#"+item.id+" · "+item.reportedName+" ("+item.reportedUsername+")";
+   const meta=document.createElement("p");meta.className="admin-meta";meta.textContent="گزارش‌دهنده: "+item.reporterName+" ("+item.reporterUsername+") · "+item.category+" · "+new Date(item.createdAt).toLocaleString("fa-IR");
+   const details=document.createElement("p");details.textContent=item.details;
+   card.append(title,meta,details);
+   if(item.status==="pending"){
+    const actions=document.createElement("div");actions.className="admin-actions";
+    [["reviewed","ثبت بررسی"],["action_taken","اقدام انجام شد"],["dismissed","رد گزارش"]].forEach(([value,label])=>{
+     const button=document.createElement("button");button.type="button";button.textContent=label;
+     if(value==="dismissed")button.className="reject";
+     button.addEventListener("click",()=>reviewUserReport(item.id,value,button));actions.append(button);
+    });
+    card.append(actions);
+   }else{const state=document.createElement("p");state.textContent="وضعیت: "+item.status;card.append(state)}
+   list.append(card);
+  });
+  $("userReportsStatus").textContent="تعداد گزارش‌ها: "+data.reports.length;
+ }catch(error){$("userReportsStatus").textContent=error.message||"دریافت گزارش کاربران ممکن نشد."}
+}
+async function reviewUserReport(id,statusValue,button){
+ button.disabled=true;
+ try{await request("/api/admin/users/reports/"+encodeURIComponent(id)+"/review","POST",{status:statusValue});await loadUserReports()}
+ catch(error){$("userReportsStatus").textContent=error.message||"ثبت نتیجه ممکن نشد.";button.disabled=false}
+}
+
 async function loadAudit(){
  const list=$("adminAuditList");if(!list)return;list.replaceChildren();
  try{
@@ -100,7 +132,7 @@ async function login(event){
   const response=await fetch(API+"/api/auth/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:$("adminUsername").value.trim(),password:$("adminPassword").value})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.success)throw new Error(data.message||"ورود مدیر انجام نشد.");
-  localStorage.setItem(KEY,data.token);$("adminPassword").value="";$("adminLoginStatus").textContent="ورود موفق بود.";showPanel(true);await loadRequests();loadRoomMonitor();loadAudit();
+  localStorage.setItem(KEY,data.token);$("adminPassword").value="";$("adminLoginStatus").textContent="ورود موفق بود.";showPanel(true);await loadRequests();loadRoomMonitor();loadAudit();loadUserReports();
  }catch(error){$("adminLoginStatus").textContent=error.message||"ورود ممکن نشد."}
  finally{button.disabled=false}
 }
@@ -112,7 +144,7 @@ document.addEventListener("DOMContentLoaded",()=>{
  $("adminLoginForm").addEventListener("submit",login);
  $("adminLogout").addEventListener("click",logout);
  $("adminStatusFilter").addEventListener("change",loadRequests);
- $("refreshRooms").addEventListener("click",loadRoomMonitor);$("refreshAudit").addEventListener("click",loadAudit);
- if(token()){showPanel(true);loadRequests();loadRoomMonitor();loadAudit()}else showPanel(false);
+ $("refreshRooms").addEventListener("click",loadRoomMonitor);$("refreshAudit").addEventListener("click",loadAudit);\n  $("refreshUserReports").addEventListener("click",loadUserReports);$("userReportStatusFilter").addEventListener("change",loadUserReports);
+ if(token()){showPanel(true);loadRequests();loadRoomMonitor();loadAudit();loadUserReports()}else showPanel(false);
 });
 })();
