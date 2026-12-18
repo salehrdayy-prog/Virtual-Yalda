@@ -873,6 +873,14 @@
   "فال حافظ": "Hafez fortune",
   "برداشت کوتاه و نمادین برای سرگرمی و تأمل؛ تصمیم‌های مهم را بر پایه فال نگیر.": "A short symbolic reading for reflection and fun. Do not base important decisions on a fortune."
 });
+ Object.assign(dictionary,{
+  "چالش فعال برای شرکت": "Active challenges to join",
+  "دیدن چالش‌ها": "View challenges",
+  "بازی‌های ثبت‌شده": "Recorded games",
+  "رکوردهای من": "My records",
+  "چالش‌ها": "Challenges",
+  "رکوردهای بازی": "Game records"
+});
  const reverse=Object.fromEntries(Object.entries(dictionary).map(([fa,en])=>[en,fa]));
  const $=(selector,root=document)=>root.querySelector(selector);
  const clean=value=>String(value||"").replace(/\s+/g," ").trim();
