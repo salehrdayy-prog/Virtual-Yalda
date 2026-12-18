@@ -28,7 +28,7 @@ function render(profileData,comments){
   $("favoriteProfile").textContent="افزودن به علاقه‌مندی‌ها";
   $("favoriteProfile").classList.toggle("active",Boolean(profile.isFavorite));
   $("favoriteProfile").textContent=profile.isFavorite?"حذف از علاقه‌مندی‌ها":"افزودن به علاقه‌مندی‌ها";
-  if(profile.isOwner){$("publicProfileActions").hidden=true;$("profileCommentForm").hidden=true;$("reportProfileForm").hidden=true}
+  if(profile.isOwner){$("publicProfileActions").hidden=true;$("profileCommentForm").hidden=true;$("reportProfileForm").hidden=true;$("reportProfileActions").hidden=true}
  }
 }
 async function load(){
