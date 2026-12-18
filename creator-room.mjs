@@ -21,6 +21,9 @@ let stageQueueTimer = null;
 let hostParticipantTimer = null;
 let hostPollTimer = null;
 let cameraFacingMode = "user";
+let callStartedAt = 0;
+let callTimer = null;
+let remoteAudioEnabled = true;
 
 
 async function hostHeartbeat() {
@@ -291,6 +294,21 @@ function renderAudioParticipants() {
     root.append(card);
   }
 }
+function updateCallStatus() {
+  if (!room) return;
+  const people=[room.localParticipant,...room.remoteParticipants.values()];
+  $("callStatusBar").hidden=false;
+  $("callParticipantCount").textContent=people.length+" نفر";
+  const q=room.localParticipant.connectionQuality;
+  $("callConnectionStatus").textContent=q==="excellent"?"اتصال عالی":q==="good"?"اتصال خوب":q==="poor"?"اتصال ضعیف":q==="lost"?"اتصال قطع‌شده":"متصل";
+  const root=$("callParticipantsList");
+  if(!$("callParticipantsPanel").hidden){root.replaceChildren();for(const p of people){const row=document.createElement("div");row.className="call-person-row";const name=document.createElement("strong");name.textContent=p.name||p.identity||"شرکت‌کننده";const state=document.createElement("small");state.textContent=(p.isMicrophoneEnabled?"🎙 روشن":"🎙 خاموش")+" · "+(p.isCameraEnabled?"📷 روشن":"📷 خاموش");row.append(name,state);root.append(row)}}
+}
+function startCallClock(){callStartedAt=Date.now();clearInterval(callTimer);callTimer=setInterval(()=>{if(!callStartedAt)return;const s=Math.floor((Date.now()-callStartedAt)/1000);$("callDuration").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")},1000);updateCallStatus()}
+function stopCallClock(){clearInterval(callTimer);callTimer=null;callStartedAt=0;$("callStatusBar").hidden=true;$("callParticipantsPanel").hidden=true}
+function toggleParticipants(){const panel=$("callParticipantsPanel");panel.hidden=!panel.hidden;if(!panel.hidden)updateCallStatus()}
+function toggleRemoteAudio(){remoteAudioEnabled=!remoteAudioEnabled;document.querySelectorAll(".remote-audio-track").forEach(el=>{el.muted=!remoteAudioEnabled});$("speakerButton").textContent=remoteAudioEnabled?"صدای دیگران: روشن":"صدای دیگران: خاموش";status(remoteAudioEnabled?"صدای دریافتی فعال شد.":"صدای دریافتی فقط برای خودت خاموش شد.")}
+async function togglePictureInPicture(){const video=$("liveStage").querySelector("video");if(!video){status("هنوز ویدئویی برای نمایش شناور وجود ندارد.");return}try{if(document.pictureInPictureElement)await document.exitPictureInPicture();else await video.requestPictureInPicture()}catch(error){status("تصویر شناور در این مرورگر/دستگاه پشتیبانی نمی‌شود: "+(error.message||"خطا"))}}
 function updateRoomPresentation() {
   const audio = roomType === "audio";
   $("liveStage").hidden = audio;
@@ -310,6 +328,9 @@ function updateButtons() {
   $("layoutButton").disabled = !connected || busy;
   $("fullscreenButton").hidden = roomType !== "video";
   $("fullscreenButton").disabled = !connected || busy;
+  $("pipButton").hidden = roomType !== "video"; $("pipButton").disabled = !connected || !document.pictureInPictureEnabled;
+  $("participantsButton").hidden = !connected; $("participantsButton").disabled = !connected;
+  $("speakerButton").hidden = !connected; $("speakerButton").disabled = !connected;
   $("leaveButton").disabled = !connected || busy;
   $("micButton").textContent = micTrack ? "خاموش‌کردن میکروفون" : "فعال‌کردن میکروفون";
   $("cameraButton").textContent = cameraTrack ? "خاموش‌کردن دوربین" : "فعال‌کردن دوربین";
@@ -338,6 +359,7 @@ function attachTrack(track, participant = null) {
     $("liveStage").append(tile);
   } else {
     element.autoplay = true;
+    if (participant && participant !== room?.localParticipant) { element.classList.add("remote-audio-track"); element.muted = !remoteAudioEnabled; }
     element.style.display = "none";
     $("liveStage").append(element);
   }
@@ -454,11 +476,13 @@ async function connect() {
     room.on(RoomEvent.ActiveSpeakersChanged, updateRoomPresentation);
     room.on(RoomEvent.TrackMuted, updateRoomPresentation);
     room.on(RoomEvent.TrackUnmuted, updateRoomPresentation);
+    room.on(RoomEvent.ConnectionQualityChanged, updateCallStatus);
     room.on(RoomEvent.Disconnected, () => {
       void notifyHostDisconnect();
       clearInterval(hostHeartbeatTimer);
       hostHeartbeatTimer = null;
       room = null;
+      stopCallClock();
       clearInterval(chatTimer);
       chatTimer = null;
       clearInterval(stageQueueTimer);
@@ -488,7 +512,7 @@ async function connect() {
 
     status("در حال اتصال به سرور زنده...");
     await room.connect(data.serverUrl, data.token);
-
+    startCallClock();
     updateRoomPresentation();
     startHostHeartbeat();
     loadHostPolls();
@@ -610,6 +634,7 @@ async function leave() {
     await notifyHostDisconnect();
     await room.disconnect();
     room = null;
+    stopCallClock();
     clearInterval(chatTimer);
     chatTimer = null;
     clearInterval(stageQueueTimer);
@@ -646,6 +671,10 @@ $("cameraButton").addEventListener("click", toggleCamera);
 $("switchCameraButton").addEventListener("click", switchCamera);
 $("layoutButton").addEventListener("click", toggleVideoLayout);
 $("fullscreenButton").addEventListener("click", toggleVideoFullscreen);
+$("pipButton").addEventListener("click", togglePictureInPicture);
+$("participantsButton").addEventListener("click", toggleParticipants);
+$("closeParticipantsButton").addEventListener("click", toggleParticipants);
+$("speakerButton").addEventListener("click", toggleRemoteAudio);
 $("shareScreenButton").addEventListener("click", toggleScreenShare);
 $("leaveButton").addEventListener("click", leave);
 
