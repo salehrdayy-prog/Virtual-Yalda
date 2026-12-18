@@ -4,7 +4,7 @@ const API=String(window.VIRTUAL_YALDA_API_BASE||"").replace(/\/+$/,"");
 const token=()=>localStorage.getItem("virtual_yalda_token")||"";
 function hasAccount(){try{const u=JSON.parse(localStorage.getItem("virtual_yalda_user")||"null");return Boolean(u&&u.id&&u.username&&u.role==="guest")}catch{return false}}
 const roomId=new URLSearchParams(location.search).get("room")||"";
-let room=null,roomType="audio",mic=null,camera=null,heartbeatTimer=null,chatTimer=null,permissionTimer=null,chatSeenIds=new Set(),joined=false,micAllowed=false,cameraAllowed=false,stageRequestPending=false;
+let room=null,roomType="audio",mic=null,camera=null,heartbeatTimer=null,chatTimer=null,permissionTimer=null,hostStatusTimer=null,chatSeenIds=new Set(),joined=false,micAllowed=false,cameraAllowed=false,stageRequestPending=false,hostWasAway=false,endingFromServer=false;
 function status(message){$("guestStatus").textContent=message}
 
 function renderRoomChat(messages){
@@ -71,12 +71,50 @@ async function requestStage(){
 }
 function attach(track){const el=track.attach();if(track.kind==="video"){el.autoplay=true;el.playsInline=true;el.style.width="100%";el.style.height="100%";el.style.maxWidth="100%";el.style.maxHeight="100%";el.style.objectFit="contain";el.style.objectPosition="center";$("guestStage").replaceChildren(el)}else{$("guestStage").append(el)}}
 async function post(path,body={}){let response;try{response=await fetch(API+path,{method:"POST",headers:{Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:JSON.stringify(body)})}catch(error){throw new Error("ارتباط با سرور برقرار نشد: "+(error.message||"خطای شبکه"))}const data=await response.json().catch(()=>({}));if(!response.ok||!data.success){const detail=data.code?(" ["+data.code+"]"):"";const stage=data.diagnostic?(" — "+data.diagnostic):"";throw new Error((data.message||"درخواست انجام نشد.")+" (HTTP "+response.status+")"+detail+stage)}return data}
+
+async function refreshHostStatus(){
+ if(!joined||endingFromServer)return;
+ try{
+  const response=await fetch(API+"/api/rooms/"+encodeURIComponent(roomId)+"/status",{headers:{Authorization:"Bearer "+token()},cache:"no-store"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success)throw new Error(data.message||"وضعیت برگزارکننده دریافت نشد.");
+  const current=data.room;
+  if(current.status==="ended"||current.status==="cancelled"){
+   endingFromServer=true;
+   clearInterval(hostStatusTimer);hostStatusTimer=null;
+   await leave();
+   status("برگزارکننده اتاق را به پایان رساند. برای ثبت امتیاز می‌توانی به فهرست اتاق‌ها برگردی.");
+   return;
+  }
+  const note=$("guestHostNotice");
+  if(current.hostAway){
+   hostWasAway=true;
+   const seconds=Math.max(0,Number(current.hostReturnSeconds)||0);
+   const mm=String(Math.floor(seconds/60)).padStart(2,"0");
+   const ss=String(seconds%60).padStart(2,"0");
+   note.textContent="وبلاگر موقتاً از اتاق خارج شده است. اتاق تا پایان مهلت پنج‌دقیقه‌ای باز می‌ماند · زمان باقی‌مانده: "+mm+":"+ss;
+   note.hidden=false;
+  }else if(hostWasAway){
+   hostWasAway=false;
+   note.textContent="وبلاگر به اتاق برگشت؛ گفت‌وگو ادامه دارد.";
+   note.hidden=false;
+   status("وبلاگر دوباره به اتاق برگشت.");
+  }else{
+   note.hidden=true;
+   note.textContent="";
+  }
+ }catch(error){
+  $("guestHostNotice").textContent=error.message||"وضعیت اتاق موقتاً در دسترس نیست.";
+  $("guestHostNotice").hidden=false;
+ }
+}
+
 async function heartbeat(){try{await post("/api/rooms/"+roomId+"/heartbeat")}catch(error){status("ارتباط حضور ناپایدار است: "+error.message)}}
 async function join(){if(joined)return;if(!token()){location.replace("index.html");return}if(!API){status("نشانی سرور تنظیم نشده است.");return}$("joinButton").disabled=true;status("در حال دریافت مجوز ورود...");
-try{const data=await post("/api/rooms/"+roomId+"/join");roomType=data.room.roomType;$("guestRoomTitle").textContent=data.room.title;$("guestRoomMeta").textContent=(roomType==="audio"?"اتاق صوتی":"اتاق تصویری")+" · ظرفیت "+data.room.capacity+" نفر";room=new Room({adaptiveStream:true,dynacast:true,videoCaptureDefaults:{resolution:VideoPresets.h720.resolution},publishDefaults:{simulcast:true,videoSimulcastLayers:[VideoPresets.h360,VideoPresets.h540]}});room.on(RoomEvent.TrackSubscribed,track=>attach(track));room.on(RoomEvent.ParticipantConnected,updateRoomPresentation);room.on(RoomEvent.ParticipantDisconnected,updateRoomPresentation);room.on(RoomEvent.ActiveSpeakersChanged,updateRoomPresentation);room.on(RoomEvent.TrackMuted,updateRoomPresentation);room.on(RoomEvent.TrackUnmuted,updateRoomPresentation);room.on(RoomEvent.Disconnected,()=>{joined=false;clearInterval(heartbeatTimer);heartbeatTimer=null;clearInterval(chatTimer);chatTimer=null;clearInterval(permissionTimer);permissionTimer=null;status("اتصال اتاق قطع شد.");updateButtons()});await room.connect(data.serverUrl,data.token);joined=true;updateRoomPresentation();await refreshPermissions();heartbeat();heartbeatTimer=setInterval(heartbeat,20000);permissionTimer=setInterval(refreshPermissions,8000);$("roomChatPanel").hidden=false;chatSeenIds=new Set();loadRoomChat();chatTimer=setInterval(loadRoomChat,5000);status(roomType==="audio"?"وارد گفت‌وگوی صوتی شدی. میکروفونت خاموش است.":"وارد اتاق تصویری شدی. میکروفون و دوربین خاموش هستند.");updateButtons()}catch(error){if(room){await room.disconnect().catch(()=>{});room=null}status(error.message||"ورود به اتاق ممکن نشد.");$("joinButton").disabled=false}}
+try{const data=await post("/api/rooms/"+roomId+"/join");roomType=data.room.roomType;$("guestRoomTitle").textContent=data.room.title;$("guestRoomMeta").textContent=(roomType==="audio"?"اتاق صوتی":"اتاق تصویری")+" · ظرفیت "+data.room.capacity+" نفر";room=new Room({adaptiveStream:true,dynacast:true,videoCaptureDefaults:{resolution:VideoPresets.h720.resolution},publishDefaults:{simulcast:true,videoSimulcastLayers:[VideoPresets.h360,VideoPresets.h540]}});room.on(RoomEvent.TrackSubscribed,track=>attach(track));room.on(RoomEvent.ParticipantConnected,updateRoomPresentation);room.on(RoomEvent.ParticipantDisconnected,updateRoomPresentation);room.on(RoomEvent.ActiveSpeakersChanged,updateRoomPresentation);room.on(RoomEvent.TrackMuted,updateRoomPresentation);room.on(RoomEvent.TrackUnmuted,updateRoomPresentation);room.on(RoomEvent.Disconnected,()=>{joined=false;clearInterval(heartbeatTimer);heartbeatTimer=null;clearInterval(chatTimer);chatTimer=null;clearInterval(permissionTimer);permissionTimer=null;clearInterval(hostStatusTimer);hostStatusTimer=null;status("اتصال اتاق قطع شد.");updateButtons()});await room.connect(data.serverUrl,data.token);joined=true;updateRoomPresentation();await refreshPermissions();heartbeat();heartbeatTimer=setInterval(heartbeat,20000);permissionTimer=setInterval(refreshPermissions,8000);refreshHostStatus();hostStatusTimer=setInterval(refreshHostStatus,5000);$("roomChatPanel").hidden=false;chatSeenIds=new Set();loadRoomChat();chatTimer=setInterval(loadRoomChat,5000);status(roomType==="audio"?"وارد گفت‌وگوی صوتی شدی. میکروفونت خاموش است.":"وارد اتاق تصویری شدی. میکروفون و دوربین خاموش هستند.");updateButtons()}catch(error){if(room){await room.disconnect().catch(()=>{});room=null}status(error.message||"ورود به اتاق ممکن نشد.");$("joinButton").disabled=false}}
 async function toggleMic(){if(!room||!joined||!micAllowed){status("برای صحبت ابتدا درخواست صحبت بده و منتظر تایید بمان.");return}$("micButton").disabled=true;try{if(mic){await room.localParticipant.unpublishTrack(mic).catch(()=>{});mic.stop();mic=null;$("micButton").textContent="فعال‌کردن میکروفون";status("میکروفون خاموش شد.")}else{mic=await createLocalAudioTrack();await room.localParticipant.publishTrack(mic);$("micButton").textContent="خاموش‌کردن میکروفون";status("میکروفون فعال شد.")}updateRoomPresentation()}catch(error){if(mic&&!mic.isPublished){mic.stop();mic=null}status("تغییر وضعیت میکروفون ممکن نشد: "+error.message)}finally{$("micButton").disabled=!joined||!micAllowed}}
 async function toggleCamera(){if(!room||!joined||roomType!=="video"||!cameraAllowed)return;$("cameraButton").disabled=true;try{if(camera){await room.localParticipant.unpublishTrack(camera).catch(()=>{});camera.stop();camera=null;$("cameraButton").textContent="فعال‌کردن دوربین";$("guestStage").querySelectorAll("video").forEach(v=>v.remove());status("دوربین خاموش شد.")}else{camera=await createLocalVideoTrack({facingMode:"user",resolution:VideoPresets.h720.resolution});await room.localParticipant.publishTrack(camera);attach(camera);$("cameraButton").textContent="خاموش‌کردن دوربین";status("دوربین فعال شد.")}}catch(error){if(camera&&!camera.isPublished){camera.stop();camera=null}status("تغییر وضعیت دوربین ممکن نشد: "+error.message)}finally{$("cameraButton").disabled=!joined||roomType!=="video"||!cameraAllowed}}
-async function leave(){clearInterval(heartbeatTimer);heartbeatTimer=null;clearInterval(chatTimer);chatTimer=null;clearInterval(permissionTimer);permissionTimer=null;if(room)await room.disconnect().catch(()=>{});$("roomChatPanel").hidden=true;$("audioRoomPanel").hidden=true;$("guestStage").hidden=false;if(mic){mic.stop();mic=null}if(camera){camera.stop();camera=null}try{await post("/api/rooms/"+roomId+"/leave")}catch{}joined=false;micAllowed=false;cameraAllowed=false;stageRequestPending=false;status("از اتاق خارج شدی.");updateButtons()}
+async function leave(){clearInterval(heartbeatTimer);heartbeatTimer=null;clearInterval(chatTimer);chatTimer=null;clearInterval(permissionTimer);permissionTimer=null;clearInterval(hostStatusTimer);hostStatusTimer=null;if(room)await room.disconnect().catch(()=>{});$("roomChatPanel").hidden=true;$("audioRoomPanel").hidden=true;$("guestStage").hidden=false;if(mic){mic.stop();mic=null}if(camera){camera.stop();camera=null}try{await post("/api/rooms/"+roomId+"/leave")}catch{}joined=false;micAllowed=false;cameraAllowed=false;stageRequestPending=false;status("از اتاق خارج شدی.");updateButtons()}
 $("roomChatForm").addEventListener("submit",sendRoomChat);$("joinButton").addEventListener("click",join);$("leaveButton").addEventListener("click",leave);$("micButton").addEventListener("click",toggleMic);$("cameraButton").addEventListener("click",toggleCamera);$("stageRequestButton").addEventListener("click",requestStage);
 if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(roomId)){$("joinButton").disabled=true;status("شناسه اتاق معتبر نیست.")}
-if(!token()||!hasAccount())location.replace("index.html");updateButtons();window.addEventListener("beforeunload",()=>{clearInterval(heartbeatTimer);clearInterval(chatTimer);clearInterval(permissionTimer);if(room)room.disconnect()});
+if(!token()||!hasAccount())location.replace("index.html");updateButtons();window.addEventListener("beforeunload",()=>{clearInterval(heartbeatTimer);clearInterval(chatTimer);clearInterval(permissionTimer);clearInterval(hostStatusTimer);if(room)room.disconnect()});
