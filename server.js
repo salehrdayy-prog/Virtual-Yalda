@@ -1718,6 +1718,316 @@ app.post("/api/story-rooms/:roomId/close", authenticate, requireGuest, guestRoom
   }
 });
 
+const recreationQuizQuestions = {
+  easy: [
+    { question: "کدام میوه نماد مشهور شب یلداست؟", options: ["انار", "موز", "نارگیل", "آناناس"], correctIndex: 0 },
+    { question: "شب یلدا در نیم‌کره شمالی آغاز کدام فصل است؟", options: ["زمستان", "بهار", "تابستان", "پاییز"], correctIndex: 0 },
+    { question: "سراینده شاهنامه کیست؟", options: ["فردوسی", "حافظ", "سعدی", "خیام"], correctIndex: 0 },
+    { question: "کدام شاعر با فال یلدا شناخته می‌شود؟", options: ["حافظ", "نیما", "عطار", "باباطاهر"], correctIndex: 0 }
+  ],
+  medium: [
+    { question: "واژه یلدا ریشه در کدام زبان دارد؟", options: ["سریانی", "لاتین", "چینی", "ترکی"], correctIndex: 0 },
+    { question: "انقلاب زمستانی در نیم‌کره شمالی معمولاً در کدام ماه میلادی است؟", options: ["دسامبر", "مارس", "ژوئن", "سپتامبر"], correctIndex: 0 },
+    { question: "کدام اثر از نظامی گنجوی است؟", options: ["خمسه", "شاهنامه", "بوستان", "مثنوی"], correctIndex: 0 },
+    { question: "کدام گزینه از آیین‌های رایج یلداست؟", options: ["قصه‌گویی و شعرخوانی", "خانه‌تکانی نوروز", "سیزده‌به‌در", "آب‌پاشان"], correctIndex: 0 }
+  ],
+  hard: [
+    { question: "عامل اصلی ایجاد فصل‌ها چیست؟", options: ["کجی محور زمین", "تغییر اندازه خورشید", "توقف چرخش زمین", "فاصله ثابت ماه"], correctIndex: 0 },
+    { question: "کدام اثر از عطار نیشابوری است؟", options: ["منطق‌الطیر", "هفت‌پیکر", "لیلی و مجنون", "گرشاسپ‌نامه"], correctIndex: 0 },
+    { question: "کدام شاعر اثر «حدیقه» را سروده است؟", options: ["سنایی", "فردوسی", "حافظ", "سعدی"], correctIndex: 0 },
+    { question: "در کدام ناحیه تفاوت طول روز و شب در طول سال معمولاً کمتر است؟", options: ["استوا", "قطب شمال", "قطب جنوب", "عرض‌های جغرافیایی بالا"], correctIndex: 0 }
+  ]
+};
+
+async function createRecreationQuizRound(client, roomId, roundNumber, difficulty) {
+  const bank = recreationQuizQuestions[difficulty] || recreationQuizQuestions.medium;
+  const previous = await client.query(
+    "SELECT round_data->>'question' AS question FROM recreation_rounds WHERE room_id = $1",
+    [roomId]
+  );
+  const used = new Set(previous.rows.map(row => row.question));
+  const available = bank.filter(item => !used.has(item.question));
+  const question = (available.length ? available : bank)[Math.floor(Math.random() * (available.length || bank.length))];
+  const roundData = { question: question.question, options: question.options, correctIndex: question.correctIndex };
+  return client.query(
+    "INSERT INTO recreation_rounds (room_id, round_number, status, started_at, round_data) VALUES ($1, $2, 'active', NOW(), $3::jsonb) RETURNING id",
+    [roomId, roundNumber, JSON.stringify(roundData)]
+  );
+}
+
+app.get("/api/recreation/games", authenticate, requireGuest, guestRoomLimit, async (_req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT game_key AS \"gameKey\", title, description, min_players AS \"minPlayers\", max_players AS \"maxPlayers\", sort_order AS \"sortOrder\" FROM recreation_catalog WHERE is_enabled = TRUE AND supports_multiplayer = TRUE ORDER BY sort_order, id"
+    );
+    res.json({ success: true, games: result.rows });
+  } catch (error) {
+    console.error("Recreation catalog read failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت بازی‌های گروهی ممکن نشد." });
+  }
+});
+
+app.get("/api/recreation/rooms", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const gameKey = String(req.query.gameKey || "");
+  try {
+    const result = await pool.query(
+      `SELECT r.id, r.title, r.mode, r.difficulty, r.status, r.max_players AS "maxPlayers",
+              r.created_at AS "createdAt", c.game_key AS "gameKey",
+              c.title AS "gameTitle", c.min_players AS "minPlayers",
+              u.display_name AS "ownerDisplayName",
+              COUNT(p.id) FILTER (WHERE p.status IN ('joined','ready','playing'))::int AS "playerCount",
+              EXISTS (SELECT 1 FROM recreation_room_participants mine WHERE mine.room_id = r.id AND mine.user_id = $1 AND mine.status IN ('joined','ready','playing','finished')) AS "isJoined"
+       FROM recreation_game_rooms r
+       JOIN recreation_catalog c ON c.id = r.game_id
+       JOIN users u ON u.id = r.owner_user_id
+       LEFT JOIN recreation_room_participants p ON p.room_id = r.id
+       WHERE r.status IN ('waiting','in_progress')
+         AND ($2 = '' OR c.game_key = $2)
+       GROUP BY r.id, c.id, u.id
+       ORDER BY CASE WHEN r.status = 'in_progress' THEN 0 ELSE 1 END, r.created_at DESC
+       LIMIT 60`,
+      [req.user.accountId, gameKey]
+    );
+    res.json({ success: true, rooms: result.rows });
+  } catch (error) {
+    console.error("Recreation room list failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت اتاق‌های بازی ممکن نشد." });
+  }
+});
+
+app.post("/api/recreation/rooms", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const gameKey = String(req.body && req.body.gameKey || "");
+  const title = String(req.body && req.body.title || "").normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F<>]/g, "").trim().slice(0, 120);
+  const difficulty = String(req.body && req.body.difficulty || "medium");
+  const maxPlayers = Number(req.body && req.body.maxPlayers);
+  if (!["trivia_duel","group_quiz"].includes(gameKey) || title.length < 3 || !["easy","medium","hard"].includes(difficulty) || !Number.isInteger(maxPlayers)) {
+    return res.status(400).json({ success: false, message: "اطلاعات ساخت اتاق بازی معتبر نیست." });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const catalog = await client.query("SELECT id, game_key, min_players, max_players FROM recreation_catalog WHERE game_key = $1 AND is_enabled = TRUE AND supports_multiplayer = TRUE LIMIT 1", [gameKey]);
+    if (!catalog.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ success: false, message: "این بازی گروهی در دسترس نیست." });
+    }
+    const game = catalog.rows[0];
+    if (maxPlayers < game.min_players || maxPlayers > game.max_players || (gameKey === "trivia_duel" && maxPlayers !== 2)) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ success: false, message: "ظرفیت انتخاب‌شده برای این بازی معتبر نیست." });
+    }
+    const code = crypto.randomUUID().replace(/-/g, "").slice(0, 20).toUpperCase();
+    const room = await client.query(
+      "INSERT INTO recreation_game_rooms (room_code, game_id, owner_user_id, title, mode, difficulty, status, max_players, settings) VALUES ($1, $2, $3, $4, $5, $6, 'waiting', $7, $8::jsonb) RETURNING id",
+      [code, game.id, req.user.accountId, title, gameKey === "trivia_duel" ? "two_player" : "group", difficulty, maxPlayers, JSON.stringify({ rounds: 5 })]
+    );
+    await client.query(
+      "INSERT INTO recreation_room_participants (room_id, user_id, participant_role, status, joined_at) VALUES ($1, $2, 'owner', 'joined', NOW())",
+      [room.rows[0].id, req.user.accountId]
+    );
+    await client.query("COMMIT");
+    res.status(201).json({ success: true, roomId: room.rows[0].id, message: "اتاق بازی ساخته شد." });
+  } catch (error) {
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    console.error("Recreation room create failed:", error.message);
+    res.status(503).json({ success: false, message: "ساخت اتاق بازی ممکن نشد." });
+  } finally {
+    if (client) client.release();
+  }
+});
+
+app.post("/api/recreation/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const room = await client.query("SELECT id, max_players AS \"maxPlayers\", status FROM recreation_game_rooms WHERE id = $1 FOR UPDATE", [roomId]);
+    if (!room.rowCount || room.rows[0].status !== "waiting") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ success: false, message: "این اتاق دیگر برای پیوستن باز نیست." });
+    }
+    const existing = await client.query("SELECT id FROM recreation_room_participants WHERE room_id = $1 AND user_id = $2 AND status IN ('joined','ready','playing') LIMIT 1", [roomId, req.user.accountId]);
+    const count = await client.query("SELECT COUNT(*)::int AS count FROM recreation_room_participants WHERE room_id = $1 AND status IN ('joined','ready','playing')", [roomId]);
+    if (!existing.rowCount && count.rows[0].count >= room.rows[0].maxPlayers) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ success: false, message: "ظرفیت اتاق تکمیل است." });
+    }
+    await client.query(
+      "INSERT INTO recreation_room_participants (room_id, user_id, participant_role, status, joined_at) VALUES ($1, $2, 'player', 'joined', NOW()) ON CONFLICT (room_id, user_id) DO UPDATE SET status = 'joined', left_at = NULL, joined_at = COALESCE(recreation_room_participants.joined_at, NOW())",
+      [roomId, req.user.accountId]
+    );
+    await client.query("COMMIT");
+    res.json({ success: true, message: "به اتاق بازی پیوستی." });
+  } catch (error) {
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    console.error("Recreation room join failed:", error.message);
+    res.status(503).json({ success: false, message: "پیوستن به اتاق بازی ممکن نشد." });
+  } finally {
+    if (client) client.release();
+  }
+});
+
+app.post("/api/recreation/rooms/:roomId/start", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const room = await client.query(
+      `SELECT r.id, r.owner_user_id AS "ownerUserId", r.status, r.difficulty,
+              c.min_players AS "minPlayers"
+       FROM recreation_game_rooms r JOIN recreation_catalog c ON c.id = r.game_id
+       WHERE r.id = $1 FOR UPDATE`,
+      [roomId]
+    );
+    if (!room.rowCount || String(room.rows[0].ownerUserId) !== String(req.user.accountId) || room.rows[0].status !== "waiting") {
+      await client.query("ROLLBACK");
+      return res.status(403).json({ success: false, message: "فقط سازنده اتاقِ در انتظار می‌تواند بازی را شروع کند." });
+    }
+    const participants = await client.query("SELECT id FROM recreation_room_participants WHERE room_id = $1 AND status IN ('joined','ready') ORDER BY joined_at ASC", [roomId]);
+    if (participants.rowCount < room.rows[0].minPlayers) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ success: false, message: "برای شروع، تعداد بازیکنان کافی نیست." });
+    }
+    await client.query("UPDATE recreation_game_rooms SET status = 'in_progress', started_at = NOW(), updated_at = NOW() WHERE id = $1", [roomId]);
+    await client.query("UPDATE recreation_room_participants SET status = 'playing' WHERE room_id = $1 AND status IN ('joined','ready')", [roomId]);
+    await createRecreationQuizRound(client, roomId, 1, room.rows[0].difficulty);
+    await client.query("COMMIT");
+    res.json({ success: true, message: "بازی شروع شد." });
+  } catch (error) {
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    console.error("Recreation game start failed:", error.message);
+    res.status(503).json({ success: false, message: "شروع بازی ممکن نشد." });
+  } finally {
+    if (client) client.release();
+  }
+});
+
+app.get("/api/recreation/rooms/:roomId", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  try {
+    const room = await pool.query(
+      `SELECT r.id, r.title, r.mode, r.difficulty, r.status, r.max_players AS "maxPlayers",
+              r.owner_user_id AS "ownerUserId", c.game_key AS "gameKey", c.title AS "gameTitle",
+              u.display_name AS "ownerDisplayName"
+       FROM recreation_game_rooms r
+       JOIN recreation_catalog c ON c.id = r.game_id
+       JOIN users u ON u.id = r.owner_user_id
+       WHERE r.id = $1 LIMIT 1`,
+      [roomId]
+    );
+    if (!room.rowCount) return res.status(404).json({ success: false, message: "اتاق بازی پیدا نشد." });
+    const participants = await pool.query(
+      `SELECT p.user_id AS "userId", u.display_name AS "displayName",
+              p.participant_role AS role, p.status, COALESCE(p.final_score,0) AS score
+       FROM recreation_room_participants p JOIN users u ON u.id = p.user_id
+       WHERE p.room_id = $1 AND p.status <> 'left'
+       ORDER BY p.joined_at ASC`,
+      [roomId]
+    );
+    const round = await pool.query(
+      "SELECT id, round_number AS \"roundNumber\", status, round_data AS \"roundData\" FROM recreation_rounds WHERE room_id = $1 ORDER BY round_number DESC LIMIT 1",
+      [roomId]
+    );
+    let currentRound = null;
+    if (round.rowCount) {
+      const row = round.rows[0];
+      const data = row.roundData || {};
+      const answered = await pool.query("SELECT participant_id FROM recreation_round_results WHERE round_id = $1", [row.id]);
+      const myParticipant = participants.rows.find(p => String(p.userId) === String(req.user.accountId));
+      const myAnswered = Boolean(myParticipant && answered.rows.some(a => String(a.participant_id) === String(myParticipant.userId)));
+      currentRound = {
+        id: row.id, roundNumber: row.roundNumber, status: row.status,
+        question: data.question, options: data.options,
+        correctIndex: row.status === "completed" ? data.correctIndex : null,
+        answeredCount: answered.rowCount, myAnswered
+      };
+    }
+    res.json({ success: true, room: room.rows[0], participants: participants.rows, currentRound });
+  } catch (error) {
+    console.error("Recreation game detail failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت وضعیت بازی ممکن نشد." });
+  }
+});
+
+app.post("/api/recreation/rooms/:roomId/answer", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const roomId = String(req.params.roomId || "");
+  const selectedIndex = Number(req.body && req.body.selectedIndex);
+  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId)) || !Number.isInteger(selectedIndex) || selectedIndex < 0 || selectedIndex > 3) {
+    return res.status(400).json({ success: false, message: "پاسخ یا شناسه اتاق معتبر نیست." });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const room = await client.query("SELECT id, status FROM recreation_game_rooms WHERE id = $1 FOR UPDATE", [roomId]);
+    if (!room.rowCount || room.rows[0].status !== "in_progress") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ success: false, message: "این بازی در حال حاضر فعال نیست." });
+    }
+    const round = await client.query("SELECT id, round_number, round_data FROM recreation_rounds WHERE room_id = $1 AND status = 'active' ORDER BY round_number DESC LIMIT 1 FOR UPDATE", [roomId]);
+    if (!round.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ success: false, message: "پرسش فعالی برای پاسخ‌دادن وجود ندارد." });
+    }
+    const participant = await client.query("SELECT id FROM recreation_room_participants WHERE room_id = $1 AND user_id = $2 AND status = 'playing' LIMIT 1", [roomId, req.user.accountId]);
+    if (!participant.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(403).json({ success: false, message: "تو بازیکن فعال این اتاق نیستی." });
+    }
+    const already = await client.query("SELECT id FROM recreation_round_results WHERE round_id = $1 AND participant_id = $2 LIMIT 1", [round.rows[0].id, participant.rows[0].id]);
+    if (already.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ success: false, message: "پاسخ این مرحله را قبلاً ثبت کرده‌ای." });
+    }
+    const roundData = round.rows[0].round_data || {};
+    const isCorrect = selectedIndex === Number(roundData.correctIndex);
+    const points = isCorrect ? 100 : 0;
+    await client.query(
+      "INSERT INTO recreation_round_results (round_id, participant_id, score, outcome, result_data) VALUES ($1, $2, $3, $4, $5::jsonb)",
+      [round.rows[0].id, participant.rows[0].id, points, isCorrect ? "won" : "lost", JSON.stringify({ selectedIndex, isCorrect })]
+    );
+    await client.query("UPDATE recreation_room_participants SET final_score = COALESCE(final_score,0) + $2 WHERE id = $1", [participant.rows[0].id, points]);
+    const counts = await client.query(
+      "SELECT COUNT(*) FILTER (WHERE status = 'playing')::int AS players, (SELECT COUNT(*)::int FROM recreation_round_results WHERE round_id = $1) AS answered FROM recreation_room_participants WHERE room_id = $2",
+      [round.rows[0].id, roomId]
+    );
+    let roundCompleted = counts.rows[0].answered >= counts.rows[0].players;
+    if (roundCompleted) {
+      await client.query("UPDATE recreation_rounds SET status = 'completed', ended_at = NOW() WHERE id = $1", [round.rows[0].id]);
+      if (Number(round.rows[0].round_number) < 5) {
+        const difficulty = await client.query("SELECT difficulty FROM recreation_game_rooms WHERE id = $1", [roomId]);
+        await createRecreationQuizRound(client, roomId, Number(round.rows[0].round_number) + 1, difficulty.rows[0].difficulty);
+      } else {
+        await client.query("UPDATE recreation_game_rooms SET status = 'completed', ended_at = NOW(), updated_at = NOW() WHERE id = $1", [roomId]);
+        await client.query("UPDATE recreation_room_participants SET status = 'finished' WHERE room_id = $1 AND status = 'playing'", [roomId]);
+        await client.query(
+          `WITH ranked AS (
+             SELECT id, ROW_NUMBER() OVER (ORDER BY final_score DESC, joined_at ASC) AS rank
+             FROM recreation_room_participants WHERE room_id = $1
+           )
+           UPDATE recreation_room_participants p SET placement = ranked.rank
+           FROM ranked WHERE p.id = ranked.id`,
+          [roomId]
+        );
+      }
+    }
+    await client.query("COMMIT");
+    res.json({ success: true, message: roundCompleted ? "همه پاسخ‌ها ثبت شد؛ مرحله بعد آماده است." : "پاسخت ثبت شد. منتظر بقیه بازیکنان بمان.", roundCompleted });
+  } catch (error) {
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    console.error("Recreation answer submit failed:", error.message);
+    res.status(503).json({ success: false, message: "ثبت پاسخ بازی ممکن نشد." });
+  } finally {
+    if (client) client.release();
+  }
+});
+
 app.get("/api/rooms/live", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   try {
     const result = await pool.query(
