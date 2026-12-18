@@ -17,6 +17,7 @@ let chatTimer = null;
 let chatSeenIds = new Set();
 let roomChatEnabled = true;
 let stageQueueTimer = null;
+let hostParticipantTimer = null;
 
 
 async function hostHeartbeat() {
@@ -112,6 +113,37 @@ async function toggleRoomChat(){
  finally{$("chatToggleButton").disabled=false}
 }
 
+
+
+async function loadHostParticipants(){
+ if(!room||roomType!=="video")return;
+ try{
+  const response=await fetch(API+"/api/creator/rooms/"+encodeURIComponent(roomId)+"/participants",{headers:{Authorization:"Bearer "+getToken()},cache:"no-store"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success)throw new Error(data.message||"دریافت مهمان‌ها ممکن نشد.");
+  const root=$("hostParticipantList");root.replaceChildren();$("hostParticipantPanel").hidden=false;
+  $("hostParticipantStatus").textContent="حاضر: "+data.participants.length;
+  if(!data.participants.length){const empty=document.createElement("p");empty.className="live-note";empty.textContent="هنوز مهمانی وارد اتاق نشده است.";root.append(empty);return}
+  data.participants.forEach(person=>{
+   const row=document.createElement("div");row.className="stage-request-card";
+   const name=document.createElement("strong");name.textContent=person.displayName||person.username||"مهمان";
+   const state=document.createElement("span");state.className="live-note";state.textContent=person.cameraAllowed?"اجازه دوربین دارد":"دوربین مسدود است";
+   const button=document.createElement("button");button.type="button";button.textContent=person.cameraAllowed?"مسدودکردن دوربین":"اجازه فعال‌کردن دوربین";
+   button.addEventListener("click",()=>setGuestCameraPermission(person.accountId,!person.cameraAllowed,button));
+   row.append(name,state,button);root.append(row);
+  });
+ }catch(error){$("hostParticipantStatus").textContent=error.message||"فهرست مهمان‌ها در دسترس نیست."}
+}
+async function setGuestCameraPermission(accountId,allowed,button){
+ button.disabled=true;
+ try{
+  const response=await fetch(API+"/api/creator/rooms/"+encodeURIComponent(roomId)+"/participants/"+encodeURIComponent(accountId)+"/camera-permission",{method:"POST",headers:{Authorization:"Bearer "+getToken(),"Content-Type":"application/json"},body:JSON.stringify({allowed})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success)throw new Error(data.message||"تغییر اجازه دوربین ممکن نشد.");
+  $("hostParticipantStatus").textContent=data.message||"دسترسی دوربین تغییر کرد.";
+  await loadHostParticipants();
+ }catch(error){$("hostParticipantStatus").textContent=error.message||"تغییر اجازه دوربین ممکن نشد.";button.disabled=false}
+}
 
 async function loadStageRequests() {
   if (!room) return;
@@ -322,6 +354,7 @@ async function connect() {
     loadStageRequests();
     clearInterval(stageQueueTimer);
     stageQueueTimer = setInterval(loadStageRequests, 5000);
+    if(roomType==="video"){loadHostParticipants();hostParticipantTimer=setInterval(loadHostParticipants,5000)}
     chatSeenIds = new Set();
     loadRoomChat();
     clearInterval(chatTimer);
