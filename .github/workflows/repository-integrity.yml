@@ -72,7 +72,8 @@ jobs:
             026_notification_preference_enforcement.sql \
             027_seed_admin_roles.sql \
             028_advertising_review_payment_fields.sql \
-            029_registered_presence.sql
+            029_registered_presence.sql \
+            030_user_reports.sql
           do
             echo "Applying $file"
             psql -v ON_ERROR_STOP=1 -f "$file"
