@@ -653,7 +653,7 @@ app.post("/api/profiles/:username/report", authenticate, profileWriteLimit, asyn
 
 app.get("/api/profile/reports/mine", authenticate, async (req, res) => {
   const reporterId = String(req.user && req.user.accountId || "");
-  if (!/^\\d+$/.test(reporterId)) return res.status(403).json({ success: false, message: "برای دیدن گزارش‌ها باید با حساب ثبت‌نام‌شده وارد شوی." });
+  if (!/^\d+$/.test(reporterId)) return res.status(403).json({ success: false, message: "برای دیدن گزارش‌ها باید با حساب ثبت‌نام‌شده وارد شوی." });
   try {
     const result = await pool.query(
       `SELECT r.id, r.category, r.details, r.status,
