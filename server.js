@@ -1936,10 +1936,11 @@ app.get("/api/recreation/rooms/:roomId", authenticate, requireGuest, guestRoomLi
        ORDER BY p.joined_at ASC`,
       [roomId]
     );
-    const round = await pool.query(
+    const isParticipant = participants.rows.some(player => String(player.userId) === String(req.user.accountId));
+    const round = isParticipant ? await pool.query(
       "SELECT id, round_number AS \"roundNumber\", status, round_data AS \"roundData\" FROM recreation_rounds WHERE room_id = $1 ORDER BY round_number DESC LIMIT 1",
       [roomId]
-    );
+    ) : { rowCount: 0, rows: [] };
     let currentRound = null;
     if (round.rowCount) {
       const row = round.rows[0];
@@ -1954,7 +1955,7 @@ app.get("/api/recreation/rooms/:roomId", authenticate, requireGuest, guestRoomLi
         answeredCount: answered.rowCount, myAnswered
       };
     }
-    res.json({ success: true, room: room.rows[0], participants: participants.rows, currentRound });
+    res.json({ success: true, room: room.rows[0], participants: participants.rows, isParticipant, currentRound });
   } catch (error) {
     console.error("Recreation game detail failed:", error.message);
     res.status(503).json({ success: false, message: "دریافت وضعیت بازی ممکن نشد." });
