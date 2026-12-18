@@ -936,6 +936,10 @@
   "بازی‌های دونفره و گروهی": "Two-player and group games",
   "پاسخ درست فقط پس از ثبت پاسخ همه بازیکنان آشکار می‌شود.": "Correct answers are revealed only after all players submit."
 });
+ Object.assign(dictionary,{
+  "این مسابقه شروع شده و پرسش‌ها فقط برای بازیکنان حاضر نمایش داده می‌شود.": "This match has started. Questions are visible only to players who joined.",
+  "برای شروع، بازیکنان لازم باید به اتاق بپیوندند.": "Enough players must join before the game can start."
+});
  const reverse=Object.fromEntries(Object.entries(dictionary).map(([fa,en])=>[en,fa]));
  const $=(selector,root=document)=>root.querySelector(selector);
  const clean=value=>String(value||"").replace(/\s+/g," ").trim();
