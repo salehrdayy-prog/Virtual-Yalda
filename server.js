@@ -1261,7 +1261,7 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
       [roomId, req.user.sub, req.user.accountId, cleanDisplayName(req.user.displayName)]
     );
     await client.query(
-      "INSERT INTO creator_live_room_participants (room_id, user_id, participant_role, stage_status, microphone_allowed, microphone_enabled, camera_allowed, camera_enabled, joined_at, left_at, last_seen_at) VALUES ($1, $2, 'guest', 'audience', FALSE, FALSE, $3, FALSE, NOW(), NULL, NOW()) ON CONFLICT (room_id, user_id) DO UPDATE SET participant_role = 'guest', stage_status = CASE WHEN creator_live_room_participants.stage_status = 'on_stage' THEN 'on_stage' ELSE 'audience' END, microphone_enabled = FALSE, camera_allowed = EXCLUDED.camera_allowed, camera_enabled = FALSE, joined_at = NOW(), left_at = NULL, last_seen_at = NOW()",
+      "INSERT INTO creator_live_room_participants (room_id, user_id, participant_role, stage_status, microphone_allowed, microphone_enabled, camera_allowed, camera_enabled, joined_at, left_at, last_seen_at) VALUES ($1, $2, 'guest', 'audience', FALSE, FALSE, $3, FALSE, NOW(), NULL, NOW()) ON CONFLICT (room_id, user_id) DO UPDATE SET participant_role = 'guest', joined_at = LEAST(creator_live_room_participants.joined_at, NOW()), left_at = NULL, last_seen_at = NOW()",
       [roomId, req.user.accountId, room.room_type !== "audio"]
     );
     const guestPermissions = await client.query("SELECT microphone_allowed, camera_allowed FROM creator_live_room_participants WHERE room_id = $1 AND user_id = $2 LIMIT 1", [roomId, req.user.accountId]);
@@ -1280,11 +1280,12 @@ app.post("/api/rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, 
     access.addGrant({
       roomJoin: true,
       room: "vy_" + String(room.id).replace(/-/g, ""),
-      canPublish: true,
+      canPublish: microphoneAllowed || cameraAllowed,
       canSubscribe: true,
-      canPublishSources: room.room_type === "audio"
-        ? [TrackSource.MICROPHONE]
-        : [TrackSource.MICROPHONE, TrackSource.CAMERA],
+      canPublishSources: [
+        ...(microphoneAllowed ? [TrackSource.MICROPHONE] : []),
+        ...(cameraAllowed && room.room_type !== "audio" ? [TrackSource.CAMERA] : [])
+      ],
       canPublishData: true
     });
     joinStage = "sign_guest_token";
