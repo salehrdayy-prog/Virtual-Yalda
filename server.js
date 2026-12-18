@@ -2046,21 +2046,47 @@ app.post("/api/recreation/rooms/:roomId/leave", authenticate, requireGuest, gues
   try {
     client = await pool.connect();
     await client.query("BEGIN");
-    const room = await client.query("SELECT id, status FROM recreation_game_rooms WHERE id = $1 FOR UPDATE", [roomId]);
+    const room = await client.query(
+      `SELECT r.id, r.status, r.owner_user_id AS "ownerUserId", c.min_players AS "minPlayers"
+       FROM recreation_game_rooms r
+       JOIN recreation_catalog c ON c.id = r.game_id
+       WHERE r.id = $1 FOR UPDATE`,
+      [roomId]
+    );
     if (!room.rowCount || !["waiting","in_progress"].includes(room.rows[0].status)) {
       await client.query("ROLLBACK");
       return res.status(409).json({ success: false, message: "این اتاق دیگر فعال نیست." });
     }
-    const participant = await client.query("SELECT id FROM recreation_room_participants WHERE room_id = $1 AND user_id = $2 AND status IN ('joined','ready','playing') LIMIT 1", [roomId, req.user.accountId]);
+    const participant = await client.query(
+      "SELECT id FROM recreation_room_participants WHERE room_id = $1 AND user_id = $2 AND status IN ('joined','ready','playing') LIMIT 1",
+      [roomId, req.user.accountId]
+    );
     if (!participant.rowCount) {
       await client.query("ROLLBACK");
       return res.status(404).json({ success: false, message: "عضویت فعالی در این اتاق پیدا نشد." });
     }
-    await client.query("UPDATE recreation_game_rooms SET status = 'cancelled', ended_at = NOW(), updated_at = NOW() WHERE id = $1", [roomId]);
-    await client.query("UPDATE recreation_room_participants SET status = 'left', left_at = NOW() WHERE room_id = $1 AND status IN ('joined','ready','playing')", [roomId]);
-    await client.query("UPDATE recreation_rounds SET status = 'cancelled', ended_at = NOW() WHERE room_id = $1 AND status = 'active'", [roomId]);
+    const isOwner = String(room.rows[0].ownerUserId) === String(req.user.accountId);
+    await client.query(
+      "UPDATE recreation_room_participants SET status = 'left', left_at = NOW() WHERE id = $1",
+      [participant.rows[0].id]
+    );
+    const remaining = await client.query(
+      "SELECT COUNT(*)::int AS count FROM recreation_room_participants WHERE room_id = $1 AND status IN ('joined','ready','playing')",
+      [roomId]
+    );
+    const shouldCancel = isOwner || remaining.rows[0].count < Number(room.rows[0].minPlayers);
+    if (shouldCancel) {
+      await client.query("UPDATE recreation_game_rooms SET status = 'cancelled', ended_at = NOW(), updated_at = NOW() WHERE id = $1", [roomId]);
+      await client.query("UPDATE recreation_room_participants SET status = 'left', left_at = COALESCE(left_at, NOW()) WHERE room_id = $1 AND status IN ('joined','ready','playing')");
+      await client.query("UPDATE recreation_rounds SET status = 'cancelled', ended_at = NOW() WHERE room_id = $1 AND status = 'active'", [roomId]);
+    }
     await client.query("COMMIT");
-    res.json({ success: true, message: "با خروج یک بازیکن، این مسابقه پایان یافت." });
+    res.json({
+      success: true,
+      message: shouldCancel
+        ? (isOwner ? "با خروج سازنده، اتاق بازی بسته شد." : "تعداد بازیکنان کافی نماند و مسابقه پایان یافت.")
+        : "از اتاق بازی خارج شدی؛ بازی برای بقیه ادامه دارد."
+    });
   } catch (error) {
     if (client) await client.query("ROLLBACK").catch(() => {});
     console.error("Recreation room leave failed:", error.message);
