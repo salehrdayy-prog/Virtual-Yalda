@@ -275,3 +275,92 @@ input[type="submit"]{
 .button-quiet{
   border-color:#bd91aa !important;
 }
+
+
+/* Site-wide button visibility and interaction states */
+button,
+input[type="button"],
+input[type="submit"],
+input[type="reset"],
+.button,
+.chat-back,
+a[role="button"],
+[role="button"] {
+  border: 1.5px solid rgba(232,189,115,.72) !important;
+  border-radius: 12px;
+  position: relative;
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease, filter .18s ease;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.button-primary,
+button.button-primary,
+input[type="submit"].button-primary {
+  border-color: #ff9a9e !important;
+  box-shadow: 0 0 0 1px rgba(255,154,158,.13), 0 7px 22px rgba(201,52,80,.22);
+}
+.button-outline,
+.language-button,
+.chat-back,
+a[role="button"] {
+  border-color: #b98b65 !important;
+  box-shadow: inset 0 0 0 1px rgba(232,189,115,.08);
+}
+.button-quiet {
+  border-color: rgba(199,181,194,.48) !important;
+}
+button:hover:not(:disabled),
+input[type="button"]:hover:not(:disabled),
+input[type="submit"]:hover:not(:disabled),
+.button:hover,
+.chat-back:hover,
+a[role="button"]:hover,
+[role="button"]:hover {
+  border-color: #ffd58f !important;
+  filter: brightness(1.12);
+  box-shadow: 0 0 0 3px rgba(232,189,115,.13), 0 8px 22px rgba(0,0,0,.2);
+  transform: translateY(-1px);
+}
+button:active:not(:disabled),
+input[type="button"]:active:not(:disabled),
+input[type="submit"]:active:not(:disabled),
+.button:active,
+.chat-back:active,
+a[role="button"]:active,
+[role="button"]:active {
+  transform: translateY(0) scale(.98);
+  filter: brightness(.98);
+}
+button:focus-visible,
+input[type="button"]:focus-visible,
+input[type="submit"]:focus-visible,
+.button:focus-visible,
+.chat-back:focus-visible,
+a[role="button"]:focus-visible,
+[role="button"]:focus-visible {
+  outline: 3px solid rgba(255,213,143,.9) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px rgba(232,189,115,.18);
+}
+button:disabled,
+input:disabled,
+.button[aria-disabled="true"],
+[role="button"][aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: .58;
+  filter: saturate(.65);
+  transform: none;
+}
+.auth-tab,
+.rooms-tabs a,
+.room-rating button,
+.admin-actions button,
+.join-room,
+.role-button {
+  border-width: 1.5px !important;
+}
+.auth-tab.active,
+.rooms-tabs a.active {
+  border-color: #ff9a9e !important;
+  box-shadow: 0 0 0 2px rgba(255,154,158,.16);
+}
