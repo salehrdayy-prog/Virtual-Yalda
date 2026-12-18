@@ -60,7 +60,7 @@ LiveKit server-only variables:
 - `LIVEKIT_API_KEY`
 - `LIVEKIT_API_SECRET`
 
-Never expose server secrets in `config.js), HTML, or JavaScript delivered to browsers.
+Never expose server secrets in `config.js`, HTML, or JavaScript delivered to browsers.
 
 ## Frontend/API origin
 
