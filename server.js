@@ -1284,6 +1284,220 @@ app.post("/api/assistant/rooms/:roomId/leave", authenticate, requireGuest, guest
   }
 });
 
+app.get("/api/challenges", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT c.id, c.public_id AS "publicId", c.title, c.description, c.category,
+              c.challenge_type AS "challengeType", c.difficulty,
+              c.starts_at AS "startsAt", c.ends_at AS "endsAt",
+              (SELECT COUNT(*)::int FROM challenge_questions q WHERE q.challenge_id = c.id) AS "questionCount",
+              (SELECT COUNT(*)::int FROM challenge_participants p WHERE p.challenge_id = c.id AND p.status IN ('joined','submitted')) AS "participantCount",
+              EXISTS (SELECT 1 FROM challenge_participants p WHERE p.challenge_id = c.id AND p.user_id = $1 AND p.status <> 'withdrawn') AS "isJoined",
+              (SELECT p.status FROM challenge_participants p WHERE p.challenge_id = c.id AND p.user_id = $1 LIMIT 1) AS "participationStatus"
+       FROM challenges c
+       WHERE c.status IN ('published','active')
+         AND (c.starts_at IS NULL OR c.starts_at <= NOW())
+         AND (c.ends_at IS NULL OR c.ends_at > NOW())
+       ORDER BY c.starts_at NULLS FIRST, c.published_at DESC NULLS LAST, c.created_at DESC
+       LIMIT 100`,
+      [req.user.accountId]
+    );
+    const teams = await pool.query(
+      `SELECT t.id, t.challenge_id AS "challengeId", t.team_name AS "teamName",
+              COUNT(m.id)::int AS "memberCount"
+       FROM challenge_teams t
+       LEFT JOIN challenge_team_members m ON m.team_id = t.id
+       JOIN challenges c ON c.id = t.challenge_id
+       WHERE c.status IN ('published','active')
+         AND c.challenge_type = 'team'
+         AND (c.starts_at IS NULL OR c.starts_at <= NOW())
+         AND (c.ends_at IS NULL OR c.ends_at > NOW())
+       GROUP BY t.id
+       ORDER BY t.created_at ASC`
+    );
+    res.json({ success: true, challenges: result.rows, teams: teams.rows });
+  } catch (error) {
+    console.error("Guest challenge list failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت چالش‌ها ممکن نشد." });
+  }
+});
+
+app.post("/api/challenges/:challengeId/join", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const challengeId = String(req.params.challengeId || "");
+  const teamId = req.body && req.body.teamId != null ? String(req.body.teamId) : "";
+  if (!/^\\d+$/.test(challengeId) || !Number.isSafeInteger(Number(challengeId))) {
+    return res.status(400).json({ success: false, message: "شناسه چالش معتبر نیست." });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const challenge = await client.query(
+      "SELECT id, challenge_type AS \"challengeType\" FROM challenges WHERE id = $1 AND status IN ('published','active') AND (starts_at IS NULL OR starts_at <= NOW()) AND (ends_at IS NULL OR ends_at > NOW()) FOR UPDATE",
+      [challengeId]
+    );
+    if (!challenge.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ success: false, message: "این چالش در حال حاضر برای شرکت‌کردن فعال نیست." });
+    }
+    const challengeType = challenge.rows[0].challengeType;
+    if (challengeType === "team") {
+      if (!/^\\d+$/.test(teamId)) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ success: false, message: "برای ورود به چالش گروهی، یک گروه را انتخاب کن." });
+      }
+      const team = await client.query("SELECT id FROM challenge_teams WHERE id = $1 AND challenge_id = $2 FOR UPDATE", [teamId, challengeId]);
+      if (!team.rowCount) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ success: false, message: "گروه انتخاب‌شده برای این چالش پیدا نشد." });
+      }
+      await client.query(
+        "INSERT INTO challenge_team_members (team_id, user_id) VALUES ($1, $2) ON CONFLICT (team_id, user_id) DO NOTHING",
+        [teamId, req.user.accountId]
+      );
+    } else if (teamId) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ success: false, message: "این چالش انفرادی است و گروه نمی‌خواهد." });
+    }
+    await client.query(
+      `INSERT INTO challenge_participants (challenge_id, user_id, team_id)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (challenge_id, user_id)
+       DO UPDATE SET team_id = EXCLUDED.team_id,
+                     status = CASE WHEN challenge_participants.status = 'withdrawn' THEN 'joined' ELSE challenge_participants.status END`,
+      [challengeId, req.user.accountId, teamId || null]
+    );
+    await client.query("COMMIT");
+    res.status(200).json({ success: true, message: "با موفقیت به چالش پیوستی." });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Guest challenge join failed:", error.message);
+    res.status(503).json({ success: false, message: "پیوستن به چالش ممکن نشد." });
+  } finally {
+    client.release();
+  }
+});
+
+app.get("/api/challenges/:challengeId", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const challengeId = String(req.params.challengeId || "");
+  if (!/^\\d+$/.test(challengeId) || !Number.isSafeInteger(Number(challengeId))) {
+    return res.status(400).json({ success: false, message: "شناسه چالش معتبر نیست." });
+  }
+  try {
+    const participation = await pool.query(
+      "SELECT status, team_id AS \"teamId\" FROM challenge_participants WHERE challenge_id = $1 AND user_id = $2 AND status IN ('joined','submitted') LIMIT 1",
+      [challengeId, req.user.accountId]
+    );
+    if (!participation.rowCount) return res.status(403).json({ success: false, message: "ابتدا به این چالش بپیوند." });
+    const challenge = await pool.query(
+      `SELECT id, title, description, category, challenge_type AS "challengeType",
+              difficulty, starts_at AS "startsAt", ends_at AS "endsAt", status
+       FROM challenges WHERE id = $1 AND status IN ('published','active')
+         AND (starts_at IS NULL OR starts_at <= NOW())
+         AND (ends_at IS NULL OR ends_at > NOW()) LIMIT 1`,
+      [challengeId]
+    );
+    if (!challenge.rowCount) return res.status(404).json({ success: false, message: "این چالش دیگر فعال نیست." });
+    const questions = await pool.query(
+      `SELECT q.id, q.question_text AS "questionText", q.question_type AS "questionType",
+              q.display_order AS "displayOrder",
+              (SELECT a.selected_option_id FROM challenge_answers a WHERE a.question_id = q.id AND a.user_id = $2 LIMIT 1) AS "selectedOptionId",
+              (SELECT a.answer_text FROM challenge_answers a WHERE a.question_id = q.id AND a.user_id = $2 LIMIT 1) AS "answerText"
+       FROM challenge_questions q
+       WHERE q.challenge_id = $1
+       ORDER BY q.display_order ASC, q.id ASC`,
+      [challengeId, req.user.accountId]
+    );
+    const options = await pool.query(
+      `SELECT o.id, q.id AS "questionId", o.option_text AS "optionText", o.display_order AS "displayOrder"
+       FROM challenge_question_options o
+       JOIN challenge_questions q ON q.id = o.question_id
+       WHERE q.challenge_id = $1
+       ORDER BY q.display_order ASC, o.display_order ASC`,
+      [challengeId]
+    );
+    const grouped = questions.rows.map(question => ({
+      ...question,
+      options: options.rows.filter(option => String(option.questionId) === String(question.id))
+    }));
+    res.json({ success: true, challenge: challenge.rows[0], participation: participation.rows[0], questions: grouped });
+  } catch (error) {
+    console.error("Guest challenge detail failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت محتوای چالش ممکن نشد." });
+  }
+});
+
+app.post("/api/challenges/:challengeId/answers", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const challengeId = String(req.params.challengeId || "");
+  const questionId = String(req.body && req.body.questionId || "");
+  const selectedOptionId = req.body && req.body.selectedOptionId != null ? String(req.body.selectedOptionId) : "";
+  const answerText = String(req.body && req.body.answerText || "").normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F<>]/g, "").trim().slice(0, 3000);
+  if (!/^\\d+$/.test(challengeId) || !/^\\d+$/.test(questionId) || !Number.isSafeInteger(Number(challengeId)) || !Number.isSafeInteger(Number(questionId))) {
+    return res.status(400).json({ success: false, message: "شناسه چالش یا پرسش معتبر نیست." });
+  }
+  try {
+    const participant = await pool.query(
+      "SELECT status FROM challenge_participants WHERE challenge_id = $1 AND user_id = $2 LIMIT 1",
+      [challengeId, req.user.accountId]
+    );
+    if (!participant.rowCount || participant.rows[0].status !== "joined") return res.status(403).json({ success: false, message: "امکان ثبت پاسخ برای این چالش وجود ندارد." });
+    const challenge = await pool.query(
+      "SELECT id FROM challenges WHERE id = $1 AND status = 'active' AND (starts_at IS NULL OR starts_at <= NOW()) AND (ends_at IS NULL OR ends_at > NOW()) LIMIT 1",
+      [challengeId]
+    );
+    if (!challenge.rowCount) return res.status(409).json({ success: false, message: "زمان پاسخ‌گویی به این چالش فعال نیست." });
+    const question = await pool.query("SELECT id, question_type AS \"questionType\" FROM challenge_questions WHERE id = $1 AND challenge_id = $2 LIMIT 1", [questionId, challengeId]);
+    if (!question.rowCount) return res.status(404).json({ success: false, message: "پرسش متعلق به این چالش نیست." });
+    let optionId = null, textAnswer = null;
+    if (question.rows[0].questionType === "multiple_choice") {
+      if (!/^\\d+$/.test(selectedOptionId)) return res.status(400).json({ success: false, message: "یک گزینه را انتخاب کن." });
+      const option = await pool.query("SELECT id FROM challenge_question_options WHERE id = $1 AND question_id = $2 LIMIT 1", [selectedOptionId, questionId]);
+      if (!option.rowCount) return res.status(400).json({ success: false, message: "گزینه انتخاب‌شده معتبر نیست." });
+      optionId = selectedOptionId;
+    } else {
+      if (answerText.length < 1) return res.status(400).json({ success: false, message: "پاسخت را بنویس." });
+      textAnswer = answerText;
+    }
+    await pool.query(
+      `INSERT INTO challenge_answers (challenge_id, question_id, user_id, selected_option_id, answer_text, is_final)
+       VALUES ($1, $2, $3, $4, $5, FALSE)
+       ON CONFLICT (question_id, user_id)
+       DO UPDATE SET selected_option_id = EXCLUDED.selected_option_id,
+                     answer_text = EXCLUDED.answer_text,
+                     updated_at = NOW()`,
+      [challengeId, questionId, req.user.accountId, optionId, textAnswer]
+    );
+    res.json({ success: true, message: "پاسخت ذخیره شد." });
+  } catch (error) {
+    console.error("Guest challenge answer failed:", error.message);
+    res.status(503).json({ success: false, message: "ذخیره پاسخ ممکن نشد." });
+  }
+});
+
+app.post("/api/challenges/:challengeId/submit", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
+  const challengeId = String(req.params.challengeId || "");
+  if (!/^\\d+$/.test(challengeId) || !Number.isSafeInteger(Number(challengeId))) {
+    return res.status(400).json({ success: false, message: "شناسه چالش معتبر نیست." });
+  }
+  try {
+    const result = await pool.query(
+      `UPDATE challenge_participants p
+       SET status = 'submitted', submitted_at = COALESCE(submitted_at, NOW())
+       FROM challenges c
+       WHERE p.challenge_id = c.id AND p.challenge_id = $1 AND p.user_id = $2
+         AND p.status = 'joined' AND c.status = 'active'
+         AND (c.ends_at IS NULL OR c.ends_at > NOW())
+       RETURNING p.id`,
+      [challengeId, req.user.accountId]
+    );
+    if (!result.rowCount) return res.status(409).json({ success: false, message: "امکان تحویل پاسخ‌ها در حال حاضر وجود ندارد." });
+    await pool.query("UPDATE challenge_answers SET is_final = TRUE, updated_at = NOW() WHERE challenge_id = $1 AND user_id = $2", [challengeId, req.user.accountId]);
+    res.json({ success: true, message: "پاسخ‌ها با موفقیت تحویل داده شدند." });
+  } catch (error) {
+    console.error("Guest challenge submit failed:", error.message);
+    res.status(503).json({ success: false, message: "تحویل پاسخ‌ها ممکن نشد." });
+  }
+});
+
 app.get("/api/rooms/live", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   try {
     const result = await pool.query(
