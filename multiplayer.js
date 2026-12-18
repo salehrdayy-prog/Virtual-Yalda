@@ -88,6 +88,7 @@ async function openRoom(id){
   const mine=data.participants.find(player=>String(player.userId)===String(user()?.id));
   $("multiJoinButton").hidden=Boolean(mine)||detail.status!=="waiting";
   $("multiStartButton").hidden=String(detail.ownerUserId)!==String(user()?.id)||detail.status!=="waiting";
+  $("multiLeaveButton").hidden=!mine||!["waiting","in_progress"].includes(detail.status);
   $("multiStartButton").disabled=data.participants.length<Number(detail.minPlayers);
   renderRound(data.currentRound);
   $("multiDetailStatus").textContent=detail.status==="completed"?"بازی پایان یافته است.":detail.status==="waiting"?"برای شروع، بازیکنان لازم باید به اتاق بپیوندند.":"منتظر پاسخ بازیکنان هستیم.";
@@ -121,6 +122,17 @@ async function joinRoom(){
  catch(error){$("multiDetailStatus").textContent=error.message}
  finally{$("multiJoinButton").disabled=false}
 }
+async function leaveRoom(){
+ if(!confirm("با خروج تو، مسابقه برای همه پایان می‌یابد. ادامه می‌دهی؟"))return;
+ $("multiLeaveButton").disabled=true;
+ try{
+  const data=await request("/api/recreation/rooms/"+current+"/leave","POST",{});
+  $("multiDetailStatus").textContent=data.message;
+  current=null;$("multiDetail").hidden=true;$("multiRoomList").hidden=false;$("multiCreateForm").parentElement.hidden=false;
+  await loadRooms();
+ }catch(error){$("multiDetailStatus").textContent=error.message}
+ finally{$("multiLeaveButton").disabled=false}
+}
 async function startRoom(){
  $("multiStartButton").disabled=true;
  try{const data=await request("/api/recreation/rooms/"+current+"/start","POST",{});$("multiDetailStatus").textContent=data.message;await refreshCurrent();await loadRooms()}
@@ -132,6 +144,7 @@ document.addEventListener("DOMContentLoaded",()=>{
  $("multiCreateForm").addEventListener("submit",createRoom);
  $("multiJoinButton").addEventListener("click",joinRoom);
  $("multiStartButton").addEventListener("click",startRoom);
+ $("multiLeaveButton").addEventListener("click",leaveRoom);
  $("multiBackButton").addEventListener("click",()=>{$("multiDetail").hidden=true;$("multiRoomList").hidden=false;$("multiCreateForm").parentElement.hidden=false;current=null});
  loadRooms();window.setInterval(()=>{loadRooms();refreshCurrent()},5000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadRooms();refreshCurrent()}});
