@@ -1590,7 +1590,8 @@ app.get("/api/story-rooms/:roomId", authenticate, requireGuest, guestRoomLimit, 
               u.display_name AS "ownerDisplayName",
               COUNT(p.id) FILTER (WHERE p.player_status IN ('joined','playing'))::int AS "playerCount",
               EXISTS (SELECT 1 FROM mini_game_session_players mine WHERE mine.session_id = s.id AND mine.user_id = $2 AND mine.player_status IN ('joined','playing','finished')) AS "isJoined",
-              BOOL_OR(p.user_id = $2 AND p.player_status IN ('joined','playing')) AS "canContribute"
+              BOOL_OR(p.user_id = $2 AND p.player_status IN ('joined','playing')) AS "canContribute",
+              (SELECT COUNT(*)::int FROM group_story_contributions mine WHERE mine.story_room_id = g.id AND mine.user_id = $2) AS "myContributionCount"
        FROM group_story_rooms g
        JOIN mini_game_sessions s ON s.id = g.session_id
        JOIN users u ON u.id = s.owner_user_id
