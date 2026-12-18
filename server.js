@@ -1923,8 +1923,8 @@ app.get("/api/recreation/rooms/:roomId", authenticate, requireGuest, guestRoomLi
     );
     if (!room.rowCount) return res.status(404).json({ success: false, message: "اتاق بازی پیدا نشد." });
     const participants = await pool.query(
-      `SELECT p.user_id AS "userId", u.display_name AS "displayName",
-              p.participant_role AS role, p.status, COALESCE(p.final_score,0) AS score
+      `SELECT p.id AS "participantId", p.user_id AS "userId", u.display_name AS "displayName",
+              p.participant_role AS role, p.status, COALESCE(p.final_score,0) AS score, p.placement
        FROM recreation_room_participants p JOIN users u ON u.id = p.user_id
        WHERE p.room_id = $1 AND p.status <> 'left'
        ORDER BY p.joined_at ASC`,
@@ -1940,7 +1940,7 @@ app.get("/api/recreation/rooms/:roomId", authenticate, requireGuest, guestRoomLi
       const data = row.roundData || {};
       const answered = await pool.query("SELECT participant_id FROM recreation_round_results WHERE round_id = $1", [row.id]);
       const myParticipant = participants.rows.find(p => String(p.userId) === String(req.user.accountId));
-      const myAnswered = Boolean(myParticipant && answered.rows.some(a => String(a.participant_id) === String(myParticipant.userId)));
+      const myAnswered = Boolean(myParticipant && answered.rows.some(a => String(a.participant_id) === String(myParticipant.participantId)));
       currentRound = {
         id: row.id, roundNumber: row.roundNumber, status: row.status,
         question: data.question, options: data.options,
