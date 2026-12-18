@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#100b12">
+<title>گزارش‌های من | شب یلدای مجازی</title>
+<link rel="stylesheet" href="style.css?v=20261218-guestpanel1">
+<script defer src="config.js?v=20261217-roomchat1"></script>
+<script defer src="my-reports.js?v=20261218-guest1"></script>
+<script defer src="presence.js?v=20261218-presence2"></script>
+<script defer src="i18n.js?v=20261218-guestpanel3"></script>
+<style>
+.reports-page{width:min(850px,calc(100% - 24px));margin:24px auto 55px}.reports-heading,.my-report-card{padding:17px;border:1px solid #c69a6855;border-radius:16px;background:linear-gradient(145deg,#281923,#171018)}
+.reports-heading h1{font-size:23px;margin:0 0 8px}.reports-heading p,.my-report-card p{color:#cbbac5;font-size:12px;line-height:2}
+.my-report-list{display:grid;gap:11px;margin-top:14px}.my-report-card h2{font-size:15px;margin:0}.my-report-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.my-report-status{padding:5px 10px;border:1px solid #765367;border-radius:20px;font-size:11px;color:#f1d29a}.my-report-meta{font-size:11px;color:#bdaeb9}
+.reports-status{min-height:24px;color:#e5bd75;font-size:12px;margin:12px 0}
+</style>
+</head>
+<body>
+<header class="site-header dashboard-header"><a class="brand" href="dashboard.html"><span class="brand-mark">❋</span><span>شب یلدای مجازی</span></a><a class="chat-back" href="dashboard.html">بازگشت به پنل مهمان</a></header>
+<main class="reports-page">
+<section class="reports-heading"><h1>گزارش‌هایی که فرستاده‌ام</h1><p>وضعیت گزارش‌های ثبت‌شده درباره کاربران را می‌توانی از این بخش پیگیری کنی. اطلاعات گزارش فقط برای خودت و مدیریت قابل مشاهده است.</p></section>
+<p id="myReportsStatus" class="reports-status" role="status" aria-live="polite">در حال دریافت گزارش‌ها...</p>
+<section id="myReportList" class="my-report-list"></section>
+</main>
+</body>
+</html>
