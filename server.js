@@ -1545,7 +1545,7 @@ app.get("/api/story-rooms", authenticate, requireGuest, guestRoomLimit, async (r
 });
 
 app.post("/api/story-rooms", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
-  const title = String(req.body && req.body.title || "").normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F<>]/g, "").trim().slice(0, 120);
+  const title = String(req.body && req.body.title || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F<>]/g, "").trim().slice(0, 120);
   const maxPlayers = Number(req.body && req.body.maxPlayers || 8);
   const turnLimit = Number(req.body && req.body.turnLimit || 1);
   if (title.length < 3 || !Number.isInteger(maxPlayers) || maxPlayers < 2 || maxPlayers > 30 || !Number.isInteger(turnLimit) || turnLimit < 1 || turnLimit > 20) {
@@ -1580,7 +1580,7 @@ app.post("/api/story-rooms", authenticate, requireGuest, guestRoomLimit, async (
 
 app.get("/api/story-rooms/:roomId", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
-  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  if (!/^\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
   try {
     const room = await pool.query(
       `SELECT g.id, g.session_id AS "sessionId", g.turn_limit AS "turnLimit",
@@ -1619,7 +1619,7 @@ app.get("/api/story-rooms/:roomId", authenticate, requireGuest, guestRoomLimit, 
 
 app.post("/api/story-rooms/:roomId/join", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
-  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  if (!/^\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -1654,8 +1654,8 @@ app.post("/api/story-rooms/:roomId/join", authenticate, requireGuest, guestRoomL
 
 app.post("/api/story-rooms/:roomId/contributions", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
-  const contribution = String(req.body && req.body.contribution || "").normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F<>]/g, "").trim().slice(0, 1200);
-  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId)) || contribution.length < 1) return res.status(400).json({ success: false, message: "متن داستان یا شناسه اتاق معتبر نیست." });
+  const contribution = String(req.body && req.body.contribution || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F<>]/g, "").trim().slice(0, 1200);
+  if (!/^\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId)) || contribution.length < 1) return res.status(400).json({ success: false, message: "متن داستان یا شناسه اتاق معتبر نیست." });
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -1668,6 +1668,12 @@ app.post("/api/story-rooms/:roomId/contributions", authenticate, requireGuest, g
     if (!player.rowCount) {
       await client.query("ROLLBACK");
       return res.status(403).json({ success: false, message: "ابتدا به داستان گروهی بپیوند." });
+    }
+    const contributed = await client.query("SELECT COUNT(*)::int AS count FROM group_story_contributions WHERE story_room_id = $1 AND user_id = $2", [roomId, req.user.accountId]);
+    const turnLimit = await client.query("SELECT turn_limit AS value FROM group_story_rooms WHERE id = $1", [roomId]);
+    if (contributed.rows[0].count >= Number(turnLimit.rows[0].value)) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ success: false, message: "تعداد نوبت‌های داستانی تو به پایان رسیده است." });
     }
     const nextTurn = Number(room.rows[0].currentTurn) + 1;
     await client.query(
@@ -1688,7 +1694,7 @@ app.post("/api/story-rooms/:roomId/contributions", authenticate, requireGuest, g
 
 app.post("/api/story-rooms/:roomId/close", authenticate, requireGuest, guestRoomLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
-  if (!/^\\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
+  if (!/^\d+$/.test(roomId) || !Number.isSafeInteger(Number(roomId))) return res.status(400).json({ success: false, message: "شناسه اتاق معتبر نیست." });
   try {
     const result = await pool.query(
       `UPDATE group_story_rooms g
