@@ -1748,7 +1748,13 @@ async function createRecreationQuizRound(client, roomId, roundNumber, difficulty
   const used = new Set(previous.rows.map(row => row.question));
   const available = bank.filter(item => !used.has(item.question));
   const question = (available.length ? available : bank)[Math.floor(Math.random() * (available.length || bank.length))];
-  const roundData = { question: question.question, options: question.options, correctIndex: question.correctIndex };
+  const shuffledOptions = question.options.map((text, index) => ({ text, correct: index === question.correctIndex }))
+    .sort(() => Math.random() - 0.5);
+  const roundData = {
+    question: question.question,
+    options: shuffledOptions.map(option => option.text),
+    correctIndex: shuffledOptions.findIndex(option => option.correct)
+  };
   return client.query(
     "INSERT INTO recreation_rounds (room_id, round_number, status, started_at, round_data) VALUES ($1, $2, 'active', NOW(), $3::jsonb) RETURNING id",
     [roomId, roundNumber, JSON.stringify(roundData)]
