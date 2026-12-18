@@ -651,6 +651,28 @@ app.post("/api/profiles/:username/report", authenticate, profileWriteLimit, asyn
   }
 });
 
+app.get("/api/profile/reports/mine", authenticate, async (req, res) => {
+  const reporterId = String(req.user && req.user.accountId || "");
+  if (!/^\\d+$/.test(reporterId)) return res.status(403).json({ success: false, message: "برای دیدن گزارش‌ها باید با حساب ثبت‌نام‌شده وارد شوی." });
+  try {
+    const result = await pool.query(
+      `SELECT r.id, r.category, r.details, r.status,
+              r.created_at AS "createdAt", r.reviewed_at AS "reviewedAt",
+              u.username AS "reportedUsername", u.display_name AS "reportedDisplayName"
+       FROM virtual_yalda.user_reports r
+       JOIN users u ON u.id = r.reported_user_id
+       WHERE r.reporter_user_id = $1
+       ORDER BY r.created_at DESC
+       LIMIT 100`,
+      [reporterId]
+    );
+    res.json({ success: true, reports: result.rows });
+  } catch (error) {
+    console.error("My user reports read failed:", error.message);
+    res.status(503).json({ success: false, message: "دریافت گزارش‌های تو ممکن نشد." });
+  }
+});
+
 app.post("/api/profiles/:username/comments", authenticate, profileWriteLimit, async (req, res) => {
   const authorId = String(req.user.accountId || (req.user.role === "blogger" ? req.user.sub : ""));
   const username = String(req.params.username || "").trim();
