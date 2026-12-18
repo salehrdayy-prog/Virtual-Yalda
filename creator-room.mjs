@@ -337,6 +337,12 @@ async function connect() {
       room = null;
       clearInterval(chatTimer);
       chatTimer = null;
+      clearInterval(stageQueueTimer);
+      stageQueueTimer = null;
+      clearInterval(hostParticipantTimer);
+      hostParticipantTimer = null;
+      $("stageRequestPanel").hidden = true;
+      $("hostParticipantPanel").hidden = true;
       $("roomChatPanel").hidden = true;
       $("audioRoomPanel").hidden = true;
       $("liveStage").hidden = false;
@@ -461,8 +467,14 @@ async function leave() {
     room = null;
     clearInterval(chatTimer);
     chatTimer = null;
+    clearInterval(stageQueueTimer);
+    stageQueueTimer = null;
+    clearInterval(hostParticipantTimer);
+    hostParticipantTimer = null;
     clearInterval(hostHeartbeatTimer);
     hostHeartbeatTimer = null;
+    $("stageRequestPanel").hidden = true;
+    $("hostParticipantPanel").hidden = true;
     $("roomChatPanel").hidden = true;
     $("liveStage").replaceChildren(
       Object.assign(document.createElement("p"), {
