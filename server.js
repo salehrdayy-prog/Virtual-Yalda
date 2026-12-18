@@ -1472,7 +1472,7 @@ app.post("/api/creator/rooms/:roomId/polls", authenticate, requireBlogger, creat
 app.post("/api/creator/rooms/:roomId/polls/:pollId/close", authenticate, requireBlogger, creatorRoomWriteLimit, async (req, res) => {
   const roomId = String(req.params.roomId || "");
   const pollId = String(req.params.pollId || "");
-  if (!validRoomId(roomId) || !/^\d+$/.test(pollId)) return res.status(400).json({ success: false, message: "شناسه اتاق یا نظرسنجی معتبر نیست." });
+  if (!validRoomId(roomId) || !validRoomId(pollId)) return res.status(400).json({ success: false, message: "شناسه اتاق یا نظرسنجی معتبر نیست." });
   try {
     const result = await pool.query("UPDATE creator_live_room_polls p SET status = 'closed', closed_at = NOW() FROM creator_live_rooms r WHERE p.room_id = r.id AND p.id = $1 AND p.room_id = $2 AND r.creator_user_id = $3 AND p.status = 'open' RETURNING p.id", [pollId, roomId, req.user.sub]);
     if (!result.rowCount) return res.status(404).json({ success: false, message: "نظرسنجی بازی برای بستن پیدا نشد." });
@@ -1502,7 +1502,7 @@ app.post("/api/rooms/:roomId/polls/:pollId/vote", authenticate, requireGuest, gu
   const roomId = String(req.params.roomId || "");
   const pollId = String(req.params.pollId || "");
   const optionIndex = Number(req.body && req.body.optionIndex);
-  if (!validRoomId(roomId) || !/^\d+$/.test(pollId) || !Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex > 9) return res.status(400).json({ success: false, message: "شناسه نظرسنجی یا گزینه معتبر نیست." });
+  if (!validRoomId(roomId) || !validRoomId(pollId) || !Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex > 9) return res.status(400).json({ success: false, message: "شناسه نظرسنجی یا گزینه معتبر نیست." });
   try {
     const access = await pool.query("SELECT p.id FROM creator_live_room_polls p JOIN creator_live_rooms r ON r.id = p.room_id JOIN creator_live_guest_participants gp ON gp.room_id = r.id WHERE p.id = $1 AND p.room_id = $2 AND p.status = 'open' AND r.status = 'live' AND gp.guest_id = $3 AND gp.left_at IS NULL AND gp.last_seen_at > NOW() - INTERVAL '60 seconds' AND jsonb_array_length(p.options) > $4 LIMIT 1", [pollId, roomId, req.user.sub, optionIndex]);
     if (!access.rowCount) return res.status(404).json({ success: false, message: "نظرسنجی فعال یا گزینه انتخابی پیدا نشد." });
