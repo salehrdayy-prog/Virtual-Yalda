@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#100b12">
+<title>بازی‌های گروهی | شب یلدای مجازی</title>
+<link rel="stylesheet" href="style.css?v=20261218-mobilefix1">
+<script defer src="config.js?v=20261217-roomchat1"></script>
+<script defer src="recreation.js?v=20261219-guest1"></script>
+<script defer src="presence.js?v=20261218-presence2"></script>
+<script defer src="i18n.js?v=20261219-guestpanel8"></script>
+<style>
+.recreation-page{width:min(980px,calc(100% - 24px));margin:22px auto 55px}
+.recreation-hero,.recreation-panel,.recreation-room,.recreation-game{padding:17px;border:1px solid #c69a6860;border-radius:17px;background:linear-gradient(145deg,#281923,#171018);margin-bottom:14px}
+.recreation-hero h1{font-size:clamp(23px,4vw,32px);margin:7px 0}.recreation-hero p,.recreation-muted{color:#cbbac5;font-size:12px;line-height:2}
+.recreation-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.recreation-field{display:grid;gap:6px;color:#e8d4df;font-size:12px}
+.recreation-field input,.recreation-field select{min-height:42px;width:100%;padding:9px 11px;border:1px solid #765367;border-radius:10px;background:#120d14;color:white;font:inherit}
+.recreation-button{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 14px;border:1.5px solid #c69a68;border-radius:10px;background:#34202e;color:#f5eaf0;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.recreation-button.primary{background:#713047;border-color:#e5bd75}
+.recreation-button:disabled{opacity:.55;cursor:not-allowed}
+.recreation-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.recreation-list{display:grid;gap:10px}
+.recreation-room{margin:0;padding:14px}
+.recreation-room h3{margin:0 0 7px;font-size:14px}
+.recreation-meta{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}
+.recreation-meta span{padding:4px 8px;border:1px solid #765367;border-radius:20px;color:#f1d29a;font-size:10px}
+.recreation-status{min-height:22px;color:#f1d29a;font-size:12px;line-height:1.8}
+.recreation-players{display:grid;gap:7px;margin:12px 0}
+.recreation-player{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #765367;border-radius:9px;background:#1a121b;font-size:12px}
+.recreation-options{display:grid;gap:8px;margin:12px 0}
+.recreation-option{display:flex;align-items:center;gap:9px;padding:11px;border:1px solid #765367;border-radius:10px;background:#211521;font-size:12px}
+.recreation-question{font-size:16px;line-height:2;color:#fff}
+@media(max-width:620px){.recreation-page{width:calc(100% - 18px);margin:14px auto 38px}.recreation-form{grid-template-columns:1fr}.recreation-hero,.recreation-panel{padding:13px}}
+</style>
+</head>
+<body>
+<header class="site-header dashboard-header"><a class="brand" href="dashboard.html"><span class="brand-mark">❋</span><span>شب یلدای مجازی</span></a><a class="chat-back" href="dashboard.html">بازگشت به پنل مهمان</a></header>
+<main class="recreation-page">
+<section class="recreation-hero"><span class="section-kicker">رقابت دوستانه</span><h1>🎯 بازی‌های دونفره و گروهی</h1><p>اتاق دوئل اطلاعاتی دونفره بساز یا به مسابقه گروهی بپیوند. امتیازها در سرور محاسبه می‌شوند و نتیجه برای همه بازیکنان به‌روز می‌شود.</p></section>
+<section class="recreation-panel">
+<h2>ساخت اتاق بازی</h2>
+<form id="recreationCreateForm">
+<div class="recreation-form">
+<label class="recreation-field">نوع بازی<select id="recreationGameKey"><option value="trivia_duel">دوئل اطلاعاتی دونفره</option><option value="group_quiz">مسابقه گروهی</option></select></label>
+<label class="recreation-field">نام اتاق<input id="recreationTitle" minlength="3" maxlength="120" required placeholder="مثلاً رقابت یلدایی"></label>
+<label class="recreation-field">سطح دشواری<select id="recreationDifficulty"><option value="easy">آسان</option><option value="medium" selected>متوسط</option><option value="hard">سخت</option></select></label>
+<label class="recreation-field">ظرفیت بازیکنان<select id="recreationMaxPlayers"><option value="2">۲ نفر</option><option value="3">۳ نفر</option><option value="4">۴ نفر</option><option value="5">۵ نفر</option><option value="10">۱۰ نفر</option><option value="15">۱۵ نفر</option><option value="20">۲۰ نفر</option><option value="30">۳۰ نفر</option></select></label>
+</div>
+<div class="recreation-actions"><button class="recreation-button primary" type="submit" id="recreationCreateButton">ساخت اتاق</button></div>
+</form>
+<p id="recreationStatus" class="recreation-status" role="status" aria-live="polite"></p>
+</section>
+<section class="recreation-panel" id="recreationLobby">
+<div class="recreation-actions" style="justify-content:space-between;align-items:center"><h2>اتاق‌های قابل پیوستن</h2><button class="recreation-button" id="recreationRefresh" type="button">به‌روزرسانی</button></div>
+<div id="recreationRoomList" class="recreation-list"></div>
+</section>
+<section class="recreation-panel" id="recreationGamePanel" hidden>
+<div class="recreation-actions" style="justify-content:space-between;align-items:center"><h2 id="recreationRoomTitle"></h2><button class="recreation-button" id="recreationBack" type="button">بازگشت به فهرست</button></div>
+<div id="recreationRoomMeta" class="recreation-meta"></div>
+<h3>بازیکنان</h3><div id="recreationPlayers" class="recreation-players"></div>
+<div id="recreationGameStatus" class="recreation-status" role="status" aria-live="polite"></div>
+<div id="recreationRound" class="recreation-game" hidden>
+<p id="recreationQuestion" class="recreation-question"></p>
+<div id="recreationOptions" class="recreation-options"></div>
+<button class="recreation-button primary" id="recreationAnswer" type="button">ثبت پاسخ</button>
+</div>
+<div class="recreation-actions">
+<button class="recreation-button primary" id="recreationStart" type="button" hidden>شروع مسابقه</button>
+<button class="recreation-button" id="recreationLeave" type="button">خروج از اتاق</button>
+</div>
+</section>
+</main>
+</body>
+</html>
