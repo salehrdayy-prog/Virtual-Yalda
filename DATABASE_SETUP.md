@@ -73,7 +73,8 @@ If GitHub Pages hosts the frontend separately from the API, set `window.VIRTUAL_
 - Public chat. New messages are associated with the registered account so the sender's display name can open their public profile. Older chat messages created before migration 031 may not have a profile link.
 - Public profiles, privacy controls, comments, reactions, favorites, and user reports.
 - Notification list, read/unread state, and notification preferences.
-- Mini-game score submission and online leaderboards.
+- Mini-game score submission, personal bests/recent history, and online leaderboards.
+- Hafez fortune activity with short public-domain verses and a non-scored reflective reading.
 - Collaborative story rooms: create a story, join a public story, add turn-based contributions, and close a story you own.
 - Published individual/team challenges: browse, join, save answers, and submit final answers. Challenge creation and publishing are handled by the blogger workflow and must exist before guests can see a challenge.
 
