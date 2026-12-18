@@ -683,6 +683,26 @@
   "در حال اتصال...": "Connecting...",
   "ارتباط با سرور برقرار نشد. دوباره تلاش کن.": "Could not connect to the server. Please try again."
 });
+ Object.assign(dictionary,{
+  "تاریخ ثبت:": "Submitted:",
+  "درخواست شماره ": "Request #",
+  "تعداد درخواست‌ها:": "Number of requests:",
+  "تعداد گزارش‌ها:": "Number of reports:",
+  "اتاق‌های فعال:": "Active rooms:",
+  "رویدادهای نمایش‌داده‌شده:": "Events displayed:",
+  "اعلان خوانده‌نشده:": "Unread notifications:",
+  "پروفایل‌های ذخیره‌شده:": "Saved profiles:",
+  "مهمان‌های حاضر:": "Guests present:",
+  "شرکت‌کنندگان حاضر:": "Participants:",
+  "برگزارکننده:": "Host:",
+  "ظرفیت:": "Capacity:",
+  "امتیاز:": "Score:",
+  "حاضر:": "Present:",
+  "مبلغ تاییدشده:": "Approved amount:",
+  "راه ارتباطی:": "Contact:",
+  "وبلاگر:": "Host:",
+  "گزارش‌دهنده:": "Reported by:"
+});
  const reverse=Object.fromEntries(Object.entries(dictionary).map(([fa,en])=>[en,fa]));
  const $=(selector,root=document)=>root.querySelector(selector);
  const clean=value=>String(value||"").replace(/\s+/g," ").trim();
@@ -691,7 +711,12 @@
   if(!node||!node.parentElement||/^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/i.test(node.parentElement.tagName))return;
   const raw=node.nodeValue||"",trimmed=raw.trim();if(!trimmed)return;
   const map=language==="en"?dictionary:reverse;
-  const translated=map[clean(trimmed)];
+  let translated=map[clean(trimmed)];
+  if(!translated){
+   const prefixKeys=Object.keys(map).filter(key=>key.endsWith(":")||key.endsWith(" ")).sort((a,b)=>b.length-a.length);
+   const prefix=prefixKeys.find(key=>trimmed.startsWith(key));
+   if(prefix)translated=map[prefix]+trimmed.slice(prefix.length);
+  }
   if(translated){const leading=raw.match(/^\s*/)?.[0]||"",trailing=raw.match(/\s*$/)?.[0]||"";node.nodeValue=leading+translated+trailing;}
  }
  function translateElement(root=document){
