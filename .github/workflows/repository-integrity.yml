@@ -74,7 +74,8 @@ jobs:
             028_advertising_review_payment_fields.sql \
             029_registered_presence.sql \
             030_user_reports.sql \
-            031_guest_chat_account_links.sql
+            031_guest_chat_account_links.sql \\
+            032_challenge_participants.sql
           do
             echo "Applying $file"
             psql -v ON_ERROR_STOP=1 -f "$file"
