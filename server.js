@@ -1159,7 +1159,7 @@ app.post("/api/assistant/rooms/:roomId/participants/:accountId/invite", authenti
       const sources = [
         TrackSource.MICROPHONE,
         ...(access.rows[0].room_type !== "audio" && session.camera_allowed ? [TrackSource.CAMERA] : [])
-      ]; {
+      ];
       await service.updateParticipant("vy_" + roomId.replace(/-/g, ""), "guest_" + session.guest_id, { permission: { canPublish: true, canSubscribe: true, canPublishData: true, canPublishSources: sources } });
     }
     await pool.query("UPDATE creator_live_room_participants SET microphone_allowed = TRUE, stage_status = 'invited' WHERE room_id = $1 AND user_id = $2", [roomId, targetId]);
