@@ -810,6 +810,47 @@
   "دسته‌بندی:": "Category:",
   "تاریخ ارسال:": "Submitted:"
 });
+ Object.assign(dictionary,{
+  "داستان گروهی | شب یلدای مجازی": "Group story | Virtual Yalda",
+  "سرگرمی گروهی": "Group activity",
+  "داستان‌سازی گروهی": "Collaborative story",
+  "یک داستان مشترک بسازید؛ هر شرکت‌کننده در نوبت خودش بخشی به داستان اضافه می‌کند.": "Create a story together. Each participant adds a part when it is their turn.",
+  "ساخت داستان تازه": "Create a new story",
+  "عنوان داستان": "Story title",
+  "ظرفیت افراد": "Player capacity",
+  "نوبت هر نفر": "Turns per player",
+  "ساخت داستان": "Create story",
+  "در حال دریافت داستان‌ها...": "Loading stories...",
+  "هنوز داستان گروهی بازی برای پیوستن وجود ندارد. می‌توانی اولین داستان را بسازی.": "There are no group stories to join yet. You can create the first one.",
+  "در حال نوشتن": "In progress",
+  "متوقف‌شده": "Paused",
+  "شرکت‌کنندگان:": "Participants:",
+  "بخش‌های داستان:": "Story parts:",
+  "ادامه داستان": "Continue story",
+  "مشاهده و پیوستن": "View and join",
+  "بازگشت به فهرست": "Back to list",
+  "سازنده:": "Created by:",
+  "نوبت‌های باقی‌مانده تو:": "Your remaining turns:",
+  "بخش": "Part",
+  "داستان هنوز شروع نشده است؛ اولین بخش را بنویس.": "The story has not started yet. Write the first part.",
+  "نوبت تو؛ بخش بعدی داستان را بنویس": "Your turn: write the next part of the story",
+  "ادامه داستان را بنویس...": "Continue the story...",
+  "ثبت بخش داستان": "Submit story part",
+  "پیوستن به داستان": "Join story",
+  "پایان‌دادن به داستان": "End story",
+  "این داستان پایان یافته است.": "This story has ended.",
+  "نوبت توست؛ بخش بعدی را اضافه کن.": "It is your turn. Add the next part.",
+  "برای نوشتن در داستان ابتدا بپیوند.": "Join the story before contributing.",
+  "در حال حاضر امکان افزودن بخش جدید برای تو وجود ندارد.": "You cannot add another part right now.",
+  "به داستان گروهی پیوستی.": "You joined the group story.",
+  "داستان پایان یابد؟ دیگر امکان افزودن بخش جدید وجود نخواهد داشت.": "End this story? No more parts can be added afterward.",
+  "داستان گروهی پایان یافت.": "The group story has ended.",
+  "داستان‌های گروهی": "Group stories",
+  "داستان گروهی": "Group story",
+  "داستان‌های گروهی به‌روز هستند.": "Group stories are up to date.",
+  "پیگیری گزارش‌های من": "Track my reports",
+  "چالش‌های برگزارکنندگان": "Host challenges"
+});
  const reverse=Object.fromEntries(Object.entries(dictionary).map(([fa,en])=>[en,fa]));
  const $=(selector,root=document)=>root.querySelector(selector);
  const clean=value=>String(value||"").replace(/\s+/g," ").trim();
