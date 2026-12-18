@@ -1,4 +1,4 @@
-import { Room, RoomEvent, VideoPresets, createLocalAudioTrack, createLocalVideoTrack } from "https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.esm.mjs";
+import { Room, RoomEvent, Track, VideoPresets, createLocalAudioTrack, createLocalVideoTrack, createLocalScreenTracks } from "https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.esm.mjs";
 
 const $ = (id) => document.getElementById(id);
 const API = String(window.VIRTUAL_YALDA_API_BASE || "").replace(/\/+$/, "");
@@ -7,6 +7,7 @@ const TOKEN_KEY = "virtual_yalda_token";
 let room = null;
 let micTrack = null;
 let cameraTrack = null;
+let screenTracks = [];
 let roomId = "";
 let roomType = "audio";
 let busy = false;
@@ -257,7 +258,7 @@ function updateButtons() {
   $("cameraButton").textContent = cameraTrack ? "خاموش‌کردن دوربین" : "فعال‌کردن دوربین";
 }
 
-function attachTrack(track) {
+function attachTrack(track, participant = null) {
   const element = track.attach();
   if (track.kind === "video") {
     element.autoplay = true;
@@ -268,11 +269,72 @@ function attachTrack(track) {
     element.style.maxHeight = "100%";
     element.style.objectFit = "contain";
     element.style.objectPosition = "center";
-    $("liveStage").replaceChildren(element);
+    const tile = document.createElement("div");
+    tile.className = "live-video-tile";
+    tile.dataset.trackSid = String(track.sid || "");
+    const label = document.createElement("span");
+    label.className = "live-video-label";
+    label.textContent = track.source === Track.Source.ScreenShare ? "اشتراک صفحه" : (participant && (participant.name || participant.identity) || "تصویر شرکت‌کننده");
+    tile.append(element, label);
+    $("liveStage").append(tile);
   } else {
     element.autoplay = true;
     element.style.display = "none";
     $("liveStage").append(element);
+  }
+}
+function removeTrack(track) {
+  try {
+    for (const element of track.detach()) element.remove();
+  } catch {}
+  if (track.sid) {
+    const tile = $("liveStage").querySelector('[data-track-sid="' + CSS.escape(String(track.sid)) + '"]');
+    if (tile) tile.remove();
+  }
+}
+async function stopScreenShare() {
+  const tracks = [...screenTracks];
+  screenTracks = [];
+  for (const track of tracks) {
+    await room?.localParticipant.unpublishTrack(track).catch(() => {});
+    removeTrack(track);
+    track.stop();
+  }
+  $("shareScreenButton").textContent = "اشتراک صفحه";
+  $("shareScreenButton").disabled = !room || roomType !== "video";
+  status("اشتراک صفحه متوقف شد.");
+}
+async function toggleScreenShare() {
+  if (!room || roomType !== "video" || busy) return;
+  if (screenTracks.length) {
+    $("shareScreenButton").disabled = true;
+    try { await stopScreenShare(); }
+    finally { $("shareScreenButton").disabled = false; }
+    return;
+  }
+  $("shareScreenButton").disabled = true;
+  try {
+    const tracks = await createLocalScreenTracks({ audio: false, resolution: VideoPresets.h720.resolution });
+    for (const track of tracks) {
+      await room.localParticipant.publishTrack(track);
+      screenTracks.push(track);
+      attachTrack(track, room.localParticipant);
+      track.mediaStreamTrack.addEventListener("ended", () => {
+        if (screenTracks.includes(track)) void stopScreenShare();
+      }, { once: true });
+    }
+    $("shareScreenButton").textContent = "توقف اشتراک صفحه";
+    status("صفحه‌نمایش با شرکت‌کنندگان به اشتراک گذاشته شد.");
+  } catch (error) {
+    for (const track of tracks || []) {
+      await room.localParticipant.unpublishTrack(track).catch(() => {});
+      removeTrack(track);
+      track.stop();
+    }
+    screenTracks = [];
+    status("شروع اشتراک صفحه ممکن نشد: " + (error.message || "خطای مرورگر"));
+  } finally {
+    $("shareScreenButton").disabled = !room || roomType !== "video";
   }
 }
 
@@ -324,7 +386,8 @@ async function connect() {
         videoSimulcastLayers: [VideoPresets.h360, VideoPresets.h540]
       }
     });
-    room.on(RoomEvent.TrackSubscribed, (track) => attachTrack(track));
+    room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => attachTrack(track, participant));
+    room.on(RoomEvent.TrackUnsubscribed, (track) => removeTrack(track));
     room.on(RoomEvent.ParticipantConnected, updateRoomPresentation);
     room.on(RoomEvent.ParticipantDisconnected, updateRoomPresentation);
     room.on(RoomEvent.ActiveSpeakersChanged, updateRoomPresentation);
@@ -346,8 +409,13 @@ async function connect() {
       $("roomChatPanel").hidden = true;
       $("audioRoomPanel").hidden = true;
       $("liveStage").hidden = false;
+      $("liveStage").replaceChildren();
       micTrack = null;
       cameraTrack = null;
+      screenTracks = [];
+      $("liveStage").replaceChildren();
+      clearInterval(hostParticipantTimer);
+      hostParticipantTimer = null;
       status("اتصال قطع شد.");
       updateButtons();
     });
@@ -459,9 +527,11 @@ async function leave() {
     }
     if (cameraTrack) {
       await room.localParticipant.unpublishTrack(cameraTrack).catch(() => {});
+      removeTrack(cameraTrack);
       cameraTrack.stop();
       cameraTrack = null;
     }
+    if (screenTracks.length) await stopScreenShare();
     await notifyHostDisconnect();
     await room.disconnect();
     room = null;
