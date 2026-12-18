@@ -1002,7 +1002,7 @@ app.post("/api/creator/rooms/:roomId/livekit-token", authenticate, requireBlogge
       [roomId, req.user.sub]
     );
     const access = new AccessToken(liveKitKey, liveKitSecret, {
-      identity: "blogger_" + String(req.user.sub),
+      identity: "blogger_" + String(req.user.sub) + "_" + crypto.randomUUID(),
       name: String(req.user.displayName || "Blogger").slice(0, 64),
       ttl: "2h"
     });
@@ -1059,7 +1059,7 @@ app.post("/api/assistant/rooms/:roomId/livekit-token", authenticate, requireGues
     const roomName = "vy_" + String(room.id).replace(/-/g, "");
     const canSpeak = Boolean(room.can_invite_to_stage || room.can_manage_speech_requests);
     const access = new AccessToken(liveKitKey, liveKitSecret, {
-      identity: "assistant_" + String(req.user.accountId),
+      identity: "assistant_" + String(req.user.accountId) + "_" + crypto.randomUUID(),
       name: String(req.user.displayName || "مدیر کمکی").slice(0, 64),
       ttl: "2h"
     });
@@ -1073,7 +1073,7 @@ app.post("/api/assistant/rooms/:roomId/livekit-token", authenticate, requireGues
     });
     const token = await access.toJwt();
     await pool.query(
-      "INSERT INTO creator_live_room_participants (room_id, user_id, participant_role, stage_status, microphone_allowed, microphone_enabled, camera_allowed, camera_enabled, joined_at, left_at, last_seen_at) VALUES ($1, $2, 'assistant', 'audience', $3, FALSE, FALSE, FALSE, NOW(), NULL, NOW()) ON CONFLICT (room_id, user_id) DO UPDATE SET participant_role = 'assistant', stage_status = 'audience', microphone_allowed = EXCLUDED.microphone_allowed, microphone_enabled = FALSE, camera_allowed = FALSE, camera_enabled = FALSE, joined_at = NOW(), left_at = NULL, last_seen_at = NOW()",
+      "INSERT INTO creator_live_room_participants (room_id, user_id, participant_role, stage_status, microphone_allowed, microphone_enabled, camera_allowed, camera_enabled, joined_at, left_at, last_seen_at) VALUES ($1, $2, 'assistant', 'audience', $3, FALSE, FALSE, FALSE, NOW(), NULL, NOW()) ON CONFLICT (room_id, user_id) DO UPDATE SET participant_role = 'assistant', microphone_allowed = EXCLUDED.microphone_allowed, left_at = NULL, last_seen_at = NOW()",
       [roomId, req.user.accountId, canSpeak]
     );
     res.json({
