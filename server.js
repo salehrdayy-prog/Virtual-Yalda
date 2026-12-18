@@ -443,7 +443,8 @@ app.post("/api/presence/heartbeat", presenceRateLimit, async (req, res) => {
     try {
       const user = jwt.verify(bearerToken, JWT_SECRET, { issuer: "virtual-yalda", audience: "virtual-yalda-users" });
       const candidate = user.role === "blogger" ? user.sub : user.role === "guest" ? user.accountId : null;
-      if (/^\\d+$/.test(String(candidate || ""))) accountId = String(candidate);
+      const candidateText = String(candidate || "");
+      if (candidateText.length > 0 && candidateText.length <= 18 && [...candidateText].every(character => character >= "0" && character <= "9")) accountId = candidateText;
     } catch {
       accountId = null;
     }
