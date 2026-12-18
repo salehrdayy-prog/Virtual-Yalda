@@ -1913,7 +1913,7 @@ app.get("/api/recreation/rooms/:roomId", authenticate, requireGuest, guestRoomLi
   try {
     const room = await pool.query(
       `SELECT r.id, r.title, r.mode, r.difficulty, r.status, r.max_players AS "maxPlayers",
-              r.owner_user_id AS "ownerUserId", c.game_key AS "gameKey", c.title AS "gameTitle",
+              r.owner_user_id AS "ownerUserId", c.game_key AS "gameKey", c.title AS "gameTitle", c.min_players AS "minPlayers",
               u.display_name AS "ownerDisplayName"
        FROM recreation_game_rooms r
        JOIN recreation_catalog c ON c.id = r.game_id
