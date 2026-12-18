@@ -11,7 +11,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script defer src="config.js?v=20261217-guestauth1"></script>
-  <script defer src="script.js?v=20261217-advertiser1"></script>
+  <script defer src="script.js?v=20261218-roles1"></script>
+<style>.role-description{margin:8px 0 12px;color:#cbbac5;font-size:12px;line-height:1.9;min-height:46px}.role-content{display:flex;flex-direction:column;align-items:stretch}.role-button{margin-top:auto}@media(max-width:640px){.role-description{min-height:0}}</style>
 </head>
 <body>
   <div class="ambient ambient-one"></div>
@@ -52,13 +53,13 @@
     <section class="roles-section compact-roles" id="challenges" aria-label="Choose your entry type">
       <div class="role-grid">
         <article class="role-card role-guest">
-          <div class="role-content"><h3 data-i18n="guestTitle">ورود به عنوان مهمان</h3><button class="button button-primary role-button" id="guestEnter" type="button" data-i18n="guestButton">ورود به عنوان مهمان</button></div>
+          <div class="role-content"><h3 data-i18n="guestTitle">ورود به عنوان مهمان</h3><p class="role-description" data-i18n="guestText">در بازی‌ها شرکت کن، وارد چت عمومی شو و به دورهمی‌های صوتی و تصویری بپیوند.</p><button class="button button-primary role-button" id="guestEnter" type="button" data-i18n="guestButton">ورود به عنوان مهمان</button></div>
         </article>
         <article class="role-card role-blogger">
-          <div class="role-content"><h3 data-i18n="bloggerTitle">ورود به عنوان بلاگر معروف</h3><button class="button button-primary role-button" id="bloggerEnter" type="button" data-i18n="bloggerButton">ورود به عنوان بلاگر</button></div>
+          <div class="role-content"><h3 data-i18n="bloggerTitle">ورود به عنوان بلاگر معروف</h3><p class="role-description" data-i18n="bloggerText">اتاق صوتی یا تصویری بساز، برنامه‌ات را مدیریت کن و با شرکت‌کنندگان تعامل داشته باش.</p><button class="button button-primary role-button" id="bloggerEnter" type="button" data-i18n="bloggerButton">ورود به عنوان بلاگر</button></div>
         </article>
         <article class="role-card role-advertiser">
-          <div class="role-content"><h3 data-i18n="advertiserTitle">ورود به عنوان تبلیغ‌کننده</h3><button class="button button-outline role-button" id="advertiserEnter" type="button" data-i18n="advertiserButton">ارسال درخواست تبلیغ</button></div>
+          <div class="role-content"><h3 data-i18n="advertiserTitle">ورود به عنوان تبلیغ‌کننده</h3><p class="role-description" data-i18n="advertiserText">درخواست تبلیغت را ثبت کن؛ پس از بررسی و تأیید مدیریت، مراحل بعدی اعلام می‌شود.</p><button class="button button-outline role-button" id="advertiserEnter" type="button" data-i18n="advertiserButton">ارسال درخواست تبلیغ</button></div>
         </article>
       </div>
     </section>
